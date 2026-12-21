@@ -3,51 +3,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GMK Kit · Grafo de práticas</title>
+<title>GMK Kit · Constelação de práticas</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#0f1424;color:#f4efe6;font:14px/1.5 system-ui,sans-serif;display:flex;height:100vh;overflow:hidden}
+body{margin:0;height:100vh;display:flex;overflow:hidden;background:#0f1424;color:#f4efe6;font:14px/1.5 system-ui,sans-serif}
+nav{width:262px;flex:none;overflow-y:auto;padding:22px 16px;border-right:1px solid #e0b15a55;background:linear-gradient(#141b31,#0f1424)}
+h1{margin:0;font:700 26px Georgia,serif;color:#e0b15a;letter-spacing:.04em}
+.sub{margin:0 0 18px;font:italic 14px Georgia,serif;color:#9aa3bd}
+button{font:inherit;color:inherit;cursor:pointer}
+.agente{display:grid;grid-template-columns:34px 1fr auto;gap:0 10px;align-items:center;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:30px;padding:4px 10px 4px 4px}
+.agente:hover{border-color:#e0b15a55}
+.agente[aria-pressed=true]{background:#e0b15a1f;border-color:#e0b15a}
+.selo{grid-row:span 2;width:34px;height:34px;border-radius:50%;border:1.5px solid;display:grid;place-items:center;font:700 16px Georgia,serif}
+.agente b{font:700 14px Georgia,serif;line-height:1.2}
+.agente span{grid-column:2;font-size:11px;color:#9aa3bd;line-height:1.2}
+.agente small{grid-column:3;grid-row:1/span 2;color:#e0b15a}
 #palco{flex:1;min-width:0;position:relative}
 canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
-aside{width:340px;background:#181f35;border-left:1px solid #2b3554;padding:18px;overflow-y:auto}
-h1{font-size:17px;margin:0 0 12px}
-h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#9aa3bd;margin:18px 0 6px}
-input[type=search]{width:100%;padding:8px 10px;border-radius:8px;border:1px solid #2b3554;background:#0f1424;color:inherit}
-label{display:block;cursor:pointer}
-.bola{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 6px}
-#info{white-space:pre-wrap;overflow-wrap:anywhere}
-.item{display:block;width:100%;text-align:left;background:none;border:0;color:#5fc4b8;padding:2px 0;cursor:pointer;font:inherit}
-code{display:block;background:#0f1424;padding:8px;border-radius:8px;font-size:12px;margin:8px 0}
-.acao{background:#e0b15a;color:#181f35;border:0;border-radius:8px;padding:7px 12px;cursor:pointer;font:inherit}
-@media(max-width:700px){body{flex-direction:column}aside{width:100%;height:45vh;border-left:0;border-top:1px solid #2b3554}}
+#barra{position:absolute;top:16px;left:16px;right:16px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+#barra>*{pointer-events:auto}
+#busca{width:280px;max-width:100%;padding:8px 16px;border-radius:30px;border:1px solid #e0b15a66;background:#141b31;color:inherit;font:inherit}
+.pilula{background:#141b31;border:1px solid #e0b15a66;border-radius:30px;padding:6px 14px}
+.pilula[aria-pressed=false]{opacity:.4;text-decoration:line-through}
+#info{position:absolute;right:18px;bottom:18px;width:340px;max-width:calc(100% - 36px);max-height:62%;overflow-y:auto;padding:18px 20px;background:#f4efe6;color:#1b2138;border-radius:4px;border-top:4px solid #e0b15a;box-shadow:0 12px 40px #0009;white-space:pre-wrap;overflow-wrap:anywhere}
+#info[hidden]{display:none}
+#info strong{display:block;font:700 18px/1.3 Georgia,serif;margin-bottom:4px}
+.item{display:block;background:none;border:0;padding:1px 0;text-align:left;color:#1f6f66;text-decoration:underline}
+code{display:block;margin:10px 0 8px;padding:8px;background:#1b2138;color:#f4efe6;font-size:12px;border-radius:4px}
+.acao{background:#e0b15a;border:0;border-radius:30px;padding:6px 14px;color:#1b2138}
+.fechar{float:right;background:none;border:0;font-size:20px;line-height:1}
+@media(max-width:760px){body{flex-direction:column-reverse}nav{width:100%;height:34vh;border-right:0;border-top:1px solid #e0b15a55}}
 </style>
 </head>
 <body>
-<div id="palco"><canvas></canvas></div>
-<aside>
-<h1>Grafo de práticas</h1>
-<input type="search" id="busca" placeholder="Buscar lição, papel ou tecnologia" aria-label="Buscar">
-<h2>Mostrar</h2>
-<div id="filtros"></div>
-<h2>Selecionado</h2>
-<div id="info">Clique em um nó. Arraste para mover e use a roda do mouse para aproximar.</div>
-</aside>
+<nav><h1>GMK</h1><p class="sub">Constelação de práticas</p><div id="time"></div></nav>
+<div id="palco">
+<canvas></canvas>
+<div id="barra"><input type="search" id="busca" placeholder="Procurar uma estrela" aria-label="Buscar"></div>
+<div id="info" hidden></div>
+</div>
 <script>
 const DADOS = /*DADOS*/null
-const CORES = { aprovada: '#5fc4b8', candidata: '#e0b15a', aposentada: '#6b7391', papel: '#f4efe6', stack: '#b48ce8' }
-const ROTULOS = { aprovada: 'Lições aprovadas', candidata: 'Lições candidatas', aposentada: 'Lições aposentadas', papel: 'Papéis', stack: 'Tecnologias' }
+const TIME = { analista: ['Sócrates', '#e8d9a8'], pm: ['Platão', '#e0b15a'], po: ['Aristóteles', '#d98e5f'], sm: ['Zenão', '#cf7480'], arquiteto: ['Pitágoras', '#b181aa'], dados: ['Kepler', '#8d92cc'], ux: ['Epicuro', '#6aa9cf'], dev: ['Arquimedes', '#5fc4b8'], qa: ['Galileu', '#86c795'], devops: ['Heráclito', '#bcc77c'] }
 const tela = document.querySelector('canvas'), ctx = tela.getContext('2d')
-const nos = DADOS.nos.map((n, i) => ({ ...n, x: Math.cos(i * 2.4) * (40 + i * 9), y: Math.sin(i * 2.4) * (40 + i * 9), vx: 0, vy: 0 }))
+const nos = DADOS.nos.map(n => ({ ...n, vx: 0, vy: 0 }))
 const porId = new Map(nos.map(n => [n.id, n]))
 const arestas = DADOS.arestas.map(a => [porId.get(a.de), porId.get(a.para)])
 const vizinhos = new Map(nos.map(n => [n, new Set()]))
 for (const [a, b] of arestas) { vizinhos.get(a).add(b); vizinhos.get(b).add(a) }
+const grande = nos.length > 200
+const R = grande ? 520 : 270
+
+// Os agentes ficam fixos em círculo, como num astrolábio; as estrelas se arrumam em volta.
+const papeis = nos.filter(n => n.grupo === 'papel')
+papeis.forEach((p, i) => { const a = i / papeis.length * 6.2832 - 1.5708; p.x = Math.cos(a) * R; p.y = Math.sin(a) * R; p.com = p; p.fixo = true })
+for (const [a, b] of arestas) if (b.grupo === 'papel' && !a.com) a.com = b
+nos.forEach((n, i) => {
+  if (n.fixo) return
+  const centro = n.com || { x: 0, y: 0 }, raioInicial = 20 + (i * 37) % (grande ? 170 : 60)
+  n.x = centro.x * .8 + Math.cos(i * 2.4) * raioInicial; n.y = centro.y * .8 + Math.sin(i * 2.4) * raioInicial
+})
+const corDe = n => n.grupo === 'aposentada' ? '#5b6282' : n.com ? (TIME[n.com.rotulo]?.[1] || '#f4efe6') : '#f4efe6'
 
 const oculto = new Set()
-let zoom = 1, px = 0, py = 0, foco = null, preso = null, termo = '', energia = 1, L = 0, A = 0
-const visivel = n => !oculto.has(n.grupo)
+let isolado = null, zoom = 1, px = 0, py = 0, foco = null, preso = null, termo = '', energia = 1, L = 0, A = 0, mexeu = false
+const visivel = n => !oculto.has(n.grupo) && (!isolado || n === isolado || vizinhos.get(isolado).has(n))
 const combina = n => !termo || (n.rotulo + ' ' + n.id + ' ' + (n.texto || '')).toLowerCase().includes(termo)
-const raio = n => n.grupo === 'papel' ? 13 : n.grupo === 'stack' ? 10 : 8
+const raio = n => n.fixo ? 22 / Math.min(zoom, 1) : n.grupo === 'stack' ? 4 + Math.sqrt(vizinhos.get(n).size) * .5 : grande ? 4.6 : 9
 
 function simular() {
   const ativos = nos.filter(visivel)
@@ -55,45 +77,86 @@ function simular() {
     const a = ativos[i]
     for (let j = i + 1; j < ativos.length; j++) {
       const b = ativos[j], dx = a.x - b.x || .1, dy = a.y - b.y || .1, d2 = Math.max(dx * dx + dy * dy, 100)
-      const f = 2600 / d2 / Math.sqrt(d2)
+      const f = (grande ? 600 : 3200) / d2 / Math.sqrt(d2) * (a.fixo || b.fixo ? 4 : 1)
       a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f
     }
-    a.vx -= a.x * .004; a.vy -= a.y * .004
+    a.vx -= a.x * .0012; a.vy -= a.y * .0012
   }
   for (const [a, b] of arestas) {
     if (!visivel(a) || !visivel(b)) continue
-    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - 90) * .008 / d
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1
+    const f = (d - (grande ? 70 : 110)) * (grande ? .004 : .006) / d / (a.grupo === 'stack' || b.grupo === 'stack' ? 6 : 1)
     a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f
   }
   for (const n of ativos) {
-    if (n !== preso) { n.x += n.vx * energia; n.y += n.vy * energia }
-    n.vx *= .82; n.vy *= .82
+    if (!n.fixo && n !== preso) { n.x += n.vx * energia; n.y += n.vy * energia }
+    n.vx *= .8; n.vy *= .8
   }
+}
+
+function estrela(x, y, r) { // quatro pontas
+  ctx.beginPath()
+  for (let i = 0; i < 8; i++) {
+    const a = i * .7854, d = i % 2 ? r * .42 : r * 1.35
+    ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d)
+  }
+  ctx.closePath()
 }
 
 function desenhar() {
   if (energia > .02) { simular(); energia *= .994 }
+  if (!mexeu && L) { // enquadra tudo até a pessoa mover ou aproximar
+    const v = nos.filter(visivel), alcance = k => Math.max(...v.map(n => Math.abs(n[k]))) + 50
+    zoom = Math.min(1.3, L / 2 / alcance('x'), (A / 2 - 30) / alcance('y')) || 1
+    px = 0; py = 24
+  }
   ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0)
   ctx.clearRect(0, 0, L, A)
   ctx.translate(L / 2 + px, A / 2 + py); ctx.scale(zoom, zoom)
+  const linha = 1 / zoom
+  // anéis do astrolábio
+  ctx.strokeStyle = '#e0b15a'; ctx.lineWidth = linha
+  for (const [r, alfa, traco] of [[R, .28, []], [R * .62, .16, [2, 8]], [R * 1.22, .12, [1, 6]]]) {
+    ctx.globalAlpha = alfa; ctx.setLineDash(traco.map(t => t * linha)); ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.stroke()
+  }
+  ctx.setLineDash([])
   const perto = n => !foco || n === foco || vizinhos.get(foco).has(n)
   for (const [a, b] of arestas) {
     if (!visivel(a) || !visivel(b)) continue
     const forte = foco && (a === foco || b === foco)
-    ctx.strokeStyle = forte ? '#e0b15a' : '#2b3554'
-    ctx.globalAlpha = foco && !forte ? .25 : 1
+    ctx.strokeStyle = forte ? '#f4efe6' : corDe(a)
+    ctx.globalAlpha = forte ? .9 : foco ? .05 : grande ? .13 : .4
+    ctx.lineWidth = linha * (forte ? 1.5 : .8)
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke()
   }
-  ctx.textAlign = 'center'; ctx.font = '11px system-ui'
+  ctx.textAlign = 'center'
   for (const n of nos.filter(visivel)) {
-    ctx.globalAlpha = combina(n) && perto(n) ? 1 : .15
-    ctx.fillStyle = CORES[n.grupo]
-    ctx.beginPath(); ctx.arc(n.x, n.y, raio(n), 0, 7); ctx.fill()
-    if (n === foco) { ctx.strokeStyle = '#fff'; ctx.stroke() }
-    ctx.fillStyle = '#c9cfe0'
-    const curto = n.rotulo.length > 30 && n !== foco ? n.rotulo.slice(0, 29) + '…' : n.rotulo
-    if (n.grupo === 'papel' || zoom > 1.3 || n === foco || (foco && perto(n)) || (termo && combina(n)))
-      ctx.fillText(curto, n.x, n.y + raio(n) + 13)
+    ctx.globalAlpha = combina(n) && perto(n) ? 1 : .12
+    const cor = corDe(n), r = raio(n)
+    if (n.fixo) { // o medalhão mantém o mesmo tamanho na tela
+      const s = 1 / Math.min(zoom, 1)
+      ctx.save(); ctx.translate(n.x, n.y); ctx.scale(s, s)
+      ctx.fillStyle = '#141b31'; ctx.strokeStyle = cor; ctx.lineWidth = 2
+      ctx.beginPath(); ctx.arc(0, 0, 22, 0, 7); ctx.fill(); ctx.stroke()
+      ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(0, 0, 27, 0, 7); ctx.stroke()
+      ctx.fillStyle = cor; ctx.font = 'bold 21px Georgia, serif'
+      ctx.fillText((TIME[n.rotulo]?.[0] || n.rotulo)[0], 0, 7)
+      ctx.fillStyle = '#f4efe6'; ctx.font = 'bold 13px Georgia, serif'
+      ctx.lineWidth = 4; ctx.strokeStyle = '#0f1424'; ctx.strokeText(n.rotulo, 0, 43); ctx.fillText(n.rotulo, 0, 43)
+      ctx.restore()
+      continue
+    }
+    if (n.grupo === 'stack') {
+      ctx.strokeStyle = '#f4efe6'; ctx.lineWidth = linha * 1.5; ctx.beginPath(); ctx.arc(n.x, n.y, r, 0, 7); ctx.stroke()
+    } else {
+      estrela(n.x, n.y, n === foco ? r * 2 : r)
+      if (n.grupo === 'candidata') { ctx.strokeStyle = cor; ctx.lineWidth = 1.5; ctx.stroke() }
+      else { ctx.fillStyle = cor; ctx.fill() }
+    }
+    if (!grande || n === foco || zoom > 1.6 || (termo && combina(n)) || (n.grupo === 'stack' && zoom > .8)) {
+      ctx.fillStyle = '#c9cfe0'; ctx.font = `${11 / Math.min(zoom, 1)}px system-ui`
+      ctx.fillText(n.rotulo.length > 30 && n !== foco ? n.rotulo.slice(0, 29) + '…' : n.rotulo, n.x, n.y + r + 15)
+    }
   }
   ctx.globalAlpha = 1
   requestAnimationFrame(desenhar)
@@ -109,12 +172,13 @@ function el(tag, texto, classe) {
 function selecionar(n) {
   foco = n
   const info = document.querySelector('#info')
-  info.replaceChildren()
-  if (!n) { info.textContent = 'Clique em um nó.'; return }
-  info.append(el('strong', n.rotulo))
-  if (n.texto) info.append(el('div', `${n.id} · ${n.grupo}\nOrigem: ${n.origem || 'não informada'}\n\n${n.texto}`))
-  info.append(el('h2', 'Ligações (' + vizinhos.get(n).size + ')'))
-  for (const v of vizinhos.get(n)) {
+  info.replaceChildren(); info.hidden = !n
+  if (!n) return
+  const fechar = el('button', '×', 'fechar'); fechar.setAttribute('aria-label', 'Fechar'); fechar.onclick = () => selecionar(null)
+  info.append(fechar, el('strong', n.rotulo))
+  if (n.texto) info.append(el('div', `${n.id} · ${n.grupo}\nOrigem: ${n.origem || 'não informada'}\n\n${n.texto}\n`))
+  info.append(el('div', `Ligações: ${vizinhos.get(n).size}`))
+  for (const v of [...vizinhos.get(n)].slice(0, 30)) {
     const b = el('button', v.rotulo, 'item'); b.onclick = () => selecionar(v); info.append(b)
   }
   if (n.grupo === 'candidata') {
@@ -125,13 +189,28 @@ function selecionar(n) {
   }
 }
 
-for (const [grupo, rotulo] of Object.entries(ROTULOS)) {
+// O time: clicar isola a constelação daquele agente.
+for (const p of papeis) {
+  const [nome, cor] = TIME[p.rotulo] || [p.rotulo, '#f4efe6']
+  const b = el('button', '', 'agente'); b.setAttribute('aria-pressed', 'false')
+  const selo = el('i', nome[0], 'selo'); selo.style.color = cor; selo.style.fontStyle = 'normal'
+  b.append(selo, el('b', nome), el('small', String([...vizinhos.get(p)].filter(v => v.grupo !== 'papel').length)), el('span', p.rotulo))
+  b.onclick = () => {
+    isolado = isolado === p ? null : p
+    for (const outro of document.querySelectorAll('.agente')) outro.setAttribute('aria-pressed', String(outro === b && isolado === p))
+    selecionar(null); mexeu = false
+  }
+  document.querySelector('#time').append(b)
+}
+for (const [grupo, rotulo] of [['aprovada', 'Aprovadas'], ['candidata', 'Candidatas'], ['aposentada', 'Aposentadas']]) {
   const total = nos.filter(n => n.grupo === grupo).length
-  const caixa = el('input'); caixa.type = 'checkbox'; caixa.checked = true
-  caixa.onchange = () => { caixa.checked ? oculto.delete(grupo) : oculto.add(grupo); if (foco && !visivel(foco)) selecionar(null); energia = 1 }
-  const bola = el('span', '', 'bola'); bola.style.background = CORES[grupo]
-  const linha = el('label'); linha.append(caixa, bola, `${rotulo} (${total})`)
-  document.querySelector('#filtros').append(linha)
+  const b = el('button', `${rotulo} ${total}`, 'pilula'); b.setAttribute('aria-pressed', 'true')
+  b.onclick = () => {
+    oculto.has(grupo) ? oculto.delete(grupo) : oculto.add(grupo)
+    b.setAttribute('aria-pressed', String(!oculto.has(grupo)))
+    if (foco && !visivel(foco)) selecionar(null)
+  }
+  document.querySelector('#barra').append(b)
 }
 const busca = document.querySelector('#busca')
 busca.oninput = () => termo = busca.value.trim().toLowerCase()
@@ -140,6 +219,7 @@ busca.onkeydown = e => { if (e.key === 'Enter') { const n = nos.find(n => visive
 const mundo = e => ({ x: (e.offsetX - L / 2 - px) / zoom, y: (e.offsetY - A / 2 - py) / zoom })
 let ultimo = null, arrastou = 0
 tela.onpointerdown = e => {
+  mexeu = true
   const p = mundo(e)
   preso = nos.find(n => visivel(n) && Math.hypot(n.x - p.x, n.y - p.y) < raio(n) + 5) || null
   ultimo = e; arrastou = 0; tela.setPointerCapture(e.pointerId)
@@ -148,20 +228,20 @@ tela.onpointermove = e => {
   if (!ultimo) return
   const dx = e.clientX - ultimo.clientX, dy = e.clientY - ultimo.clientY
   arrastou += Math.abs(dx) + Math.abs(dy)
-  if (preso) { Object.assign(preso, mundo(e)); energia = Math.max(energia, .3) } else { px += dx; py += dy }
+  if (preso && !preso.fixo) { Object.assign(preso, mundo(e)); energia = Math.max(energia, .2) } else { px += dx; py += dy }
   ultimo = e
 }
 tela.onpointerup = () => { if (arrastou < 5) selecionar(preso); preso = null; ultimo = null }
 tela.onpointercancel = () => { preso = null; ultimo = null }
 tela.addEventListener('wheel', e => {
   e.preventDefault()
+  mexeu = true
   const p = mundo(e)
-  zoom = Math.min(4, Math.max(.3, zoom * Math.exp(-e.deltaY * .001)))
+  zoom = Math.min(5, Math.max(.05, zoom * Math.exp(-e.deltaY * .001)))
   px = e.offsetX - L / 2 - p.x * zoom; py = e.offsetY - A / 2 - p.y * zoom
 }, { passive: false })
 new ResizeObserver(([{ contentRect: r }]) => {
   L = r.width; A = r.height; tela.width = L * devicePixelRatio; tela.height = A * devicePixelRatio
-  zoom = Math.min(1.4, Math.max(.5, Math.min(L, A) / 520))
 }).observe(document.querySelector('#palco'))
 desenhar()
 </script>

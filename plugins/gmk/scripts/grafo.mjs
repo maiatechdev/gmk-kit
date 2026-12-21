@@ -10,7 +10,7 @@ const nos = readdirSync(dir).filter(f => f.endsWith('.md')).sort().map(f => {
   const meta = Object.fromEntries(cab.split('\n').map(l => {
     const i = l.indexOf(':'); return [l.slice(0, i), l.slice(i + 1).trim()]
   }))
-  for (const k of ['papeis', 'stack']) meta[k] = (meta[k] || '').replace(/[[\]]/g, '').split(',').map(s => s.trim()).filter(Boolean)
+  for (const k of ['papeis', 'stack', 'relacionadas']) meta[k] = (meta[k] || '').replace(/[[\]]/g, '').split(',').map(s => s.trim()).filter(Boolean)
   return { ...meta, corpo: corpo.trim(), arquivo: join(dir, f), texto }
 })
 
@@ -41,7 +41,7 @@ if (cmd === 'consultar') {
       ...[...new Set([...papeis, ...nos.flatMap(n => n.papeis)])].map(p => ({ id: 'papel:' + p, grupo: 'papel', rotulo: p })),
       ...stacks.map(s => ({ id: 'stack:' + s, grupo: 'stack', rotulo: s })),
     ],
-    arestas: nos.flatMap(n => [...n.papeis.map(p => ({ de: n.id, para: 'papel:' + p })), ...n.stack.map(s => ({ de: n.id, para: 'stack:' + s }))]),
+    arestas: nos.flatMap(n => [...n.papeis.map(p => ({ de: n.id, para: 'papel:' + p })), ...n.stack.map(s => ({ de: n.id, para: 'stack:' + s })), ...n.relacionadas.filter(r => nos.some(x => x.id === r)).map(r => ({ de: n.id, para: r }))]),
   }
   const saida = join(aqui, '..', 'grafo.html')
   const json = JSON.stringify(dados).replaceAll('<', '\\u003c')

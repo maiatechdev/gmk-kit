@@ -41,7 +41,7 @@ analista → pm → arquiteto (com dados e ux) → sm → po → dev → qa → 
 Pedido pequeno pode começar no sm. Status: `Draft` → `Ready` → `InProgress` → `InReview` → `Done`. O `qa` devolve para `InProgress` quando há o que corrigir.
 
 ## Lições
-Os agentes só leem lições **aprovadas**. Todas começam como candidatas.
+Os agentes só leem lições **aprovadas**. Toda lição nova começa como candidata; as nove iniciais já vêm aprovadas.
 
     node plugins/gmk/scripts/grafo.mjs listar
     node plugins/gmk/scripts/grafo.mjs aprovar licao-0001

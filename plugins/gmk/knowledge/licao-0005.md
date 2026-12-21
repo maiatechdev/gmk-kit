@@ -1,7 +1,7 @@
 ---
 id: licao-0005
 tipo: licao
-status: candidata
+status: aprovada
 papeis: [arquiteto, qa]
 stack: []
 origem: regras de trabalho, projeto privado

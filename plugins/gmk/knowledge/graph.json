@@ -3,7 +3,7 @@
     {
       "id": "licao-0001",
       "tipo": "licao",
-      "status": "candidata",
+      "status": "aprovada",
       "papeis": [
         "dev",
         "qa"
@@ -13,7 +13,7 @@
     {
       "id": "licao-0002",
       "tipo": "licao",
-      "status": "candidata",
+      "status": "aprovada",
       "papeis": [
         "dev",
         "arquiteto"
@@ -23,7 +23,7 @@
     {
       "id": "licao-0003",
       "tipo": "licao",
-      "status": "candidata",
+      "status": "aprovada",
       "papeis": [
         "dev",
         "qa"
@@ -33,7 +33,7 @@
     {
       "id": "licao-0004",
       "tipo": "licao",
-      "status": "candidata",
+      "status": "aprovada",
       "papeis": [
         "dev",
         "qa"
@@ -43,7 +43,7 @@
     {
       "id": "licao-0005",
       "tipo": "licao",
-      "status": "candidata",
+      "status": "aprovada",
       "papeis": [
         "arquiteto",
         "qa"
@@ -53,7 +53,7 @@
     {
       "id": "licao-0006",
       "tipo": "licao",
-      "status": "candidata",
+      "status": "aprovada",
       "papeis": [
         "qa"
       ],
@@ -62,7 +62,7 @@
     {
       "id": "licao-0007",
       "tipo": "licao",
-      "status": "candidata",
+      "status": "aprovada",
       "papeis": [
         "arquiteto"
       ],
@@ -71,7 +71,7 @@
     {
       "id": "licao-0008",
       "tipo": "licao",
-      "status": "candidata",
+      "status": "aprovada",
       "papeis": [
         "devops"
       ],
@@ -80,7 +80,7 @@
     {
       "id": "licao-0009",
       "tipo": "licao",
-      "status": "candidata",
+      "status": "aprovada",
       "papeis": [
         "analista",
         "pm",

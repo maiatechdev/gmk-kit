@@ -1,7 +1,7 @@
 ---
 id: licao-0003
 tipo: licao
-status: candidata
+status: aprovada
 papeis: [dev, qa]
 stack: []
 origem: gate de QA, projeto privado

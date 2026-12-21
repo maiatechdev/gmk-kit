@@ -111,28 +111,36 @@ No plugin do Claude Code, um hook também pede sua confirmação antes de `git p
   <img src="assets/grafo.svg" alt="Ciclo das lições: trabalho, lição candidata, aprovada por você, consultada pelos agentes" width="100%">
 </p>
 
-Cada lição é um arquivo Markdown ligado a papéis e tecnologias. **Os agentes só leem as aprovadas**, e todas começam como candidatas. Quem decide o que vira regra é você.
+Cada lição é um arquivo Markdown ligado a papéis e tecnologias. **Os agentes só leem as aprovadas**, e toda lição nova começa como candidata. Quem decide o que vira regra é você. As nove lições iniciais já vêm aprovadas, e você pode aposentar as que não servirem ao seu projeto.
 
 <p align="center">
   <img src="assets/terminal.svg" alt="Saída do comando que lista as nove lições iniciais" width="70%">
 </p>
 
-A interface é um único arquivo HTML, que abre no navegador sem servidor nem internet. Ela mostra lições, papéis e tecnologias ligados entre si, com busca, filtros e o texto de cada lição. Gere de novo depois de mudar uma lição.
+A interface é um único arquivo HTML, que abre no navegador sem servidor nem internet. Ela mostra lições, papéis e tecnologias ligados entre si, com os dez agentes em um astrolábio e cada lição como uma estrela. Tem busca, visão isolada por agente, ligações entre lições (campo `relacionadas`) e o texto de cada uma. Gere de novo depois de mudar uma lição.
 
 <p align="center">
-  <img src="assets/interface.png" alt="Interface do grafo de práticas, com uma lição candidata selecionada" width="100%">
+  <img src="assets/interface.png" alt="Interface do grafo de práticas, com uma lição selecionada" width="100%">
 </p>
+
+Em um projeto grande, as lições se acumulam e formam constelações em torno de cada agente:
+
+<p align="center">
+  <img src="assets/interface-grande.png" alt="Constelação com 1.200 lições em volta dos dez agentes" width="100%">
+</p>
+
+<p align="center"><sub>Demonstração de escala com 1.200 lições. O kit começa com nove e cresce com o seu uso.</sub></p>
 
 Em um projeto instalado com `npx`:
 
 ```bash
 node .gmk/scripts/grafo.mjs interface   # cria .gmk/grafo.html
 node .gmk/scripts/grafo.mjs listar
-node .gmk/scripts/grafo.mjs aprovar licao-0001
+node .gmk/scripts/grafo.mjs aposentar licao-0001
 node .gmk/scripts/grafo.mjs compilar
 ```
 
-No plugin do Claude Code, o script fica em `plugins/gmk/scripts/` de um clone deste repositório. Aprove antes de instalar, ou atualize o plugin depois.
+No plugin do Claude Code, o script fica em `plugins/gmk/scripts/` de um clone deste repositório. Mude antes de instalar, ou atualize o plugin depois.
 
 ## Skills
 

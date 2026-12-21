@@ -1,7 +1,7 @@
 ---
 id: licao-0009
 tipo: licao
-status: candidata
+status: aprovada
 papeis: [analista, pm, po, sm, arquiteto, dados, dev, qa, devops, ux]
 stack: []
 origem: regras de trabalho, projeto privado

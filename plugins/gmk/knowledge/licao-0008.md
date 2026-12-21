@@ -1,7 +1,7 @@
 ---
 id: licao-0008
 tipo: licao
-status: candidata
+status: aprovada
 papeis: [devops]
 stack: []
 origem: regras de trabalho, projeto privado
