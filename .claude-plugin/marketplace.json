@@ -1,0 +1,33 @@
+{
+  "name": "gmk-kit",
+  "description": "Agentes por papel com grafo de práticas revisadas",
+  "owner": {
+    "name": "Gabriel Maia"
+  },
+  "plugins": [
+    {
+      "name": "gmk",
+      "source": "./plugins/gmk",
+      "description": "Agentes por papel com grafo de práticas revisadas"
+    },
+    {
+      "name": "impeccable",
+      "description": "Design e auditoria de interfaces (Paul Bakaus, Apache-2.0)",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/pbakaus/impeccable.git",
+        "path": "plugin",
+        "sha": "cd6468b3fa292d0c1625ebf275e0221d14858b77"
+      }
+    },
+    {
+      "name": "taste-skill",
+      "description": "Sites e landing pages sem cara de template (Leonxlnx, MIT)",
+      "source": {
+        "source": "github",
+        "repo": "Leonxlnx/taste-skill",
+        "sha": "bada7b70eb0c0f0d59ebfeac5c3022d54646b0eb"
+      }
+    }
+  ]
+}

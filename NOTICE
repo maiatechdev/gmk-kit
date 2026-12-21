@@ -1,0 +1,4 @@
+Os papéis, o ciclo de story e os critérios de validação e QA foram inspirados no Synkra AIOS (https://github.com/SynkraAI/aiox-core), licença MIT. A organização em comandos e passagens segue a mesma ideia; o texto dos agentes foi escrito do zero.
+
+Skill incluída: frontend-design, de anthropics/skills (https://github.com/anthropics/skills), Apache-2.0. Licença em skills/frontend-design/LICENSE.txt.
+Instaladas do repositório original, sem cópia neste projeto: impeccable (https://github.com/pbakaus/impeccable, Apache-2.0) e taste-skill (https://github.com/Leonxlnx/taste-skill, MIT).

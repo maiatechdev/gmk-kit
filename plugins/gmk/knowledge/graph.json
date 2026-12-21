@@ -1,0 +1,193 @@
+{
+  "nos": [
+    {
+      "id": "licao-0001",
+      "tipo": "licao",
+      "status": "candidata",
+      "papeis": [
+        "dev",
+        "qa"
+      ],
+      "stack": []
+    },
+    {
+      "id": "licao-0002",
+      "tipo": "licao",
+      "status": "candidata",
+      "papeis": [
+        "dev",
+        "arquiteto"
+      ],
+      "stack": []
+    },
+    {
+      "id": "licao-0003",
+      "tipo": "licao",
+      "status": "candidata",
+      "papeis": [
+        "dev",
+        "qa"
+      ],
+      "stack": []
+    },
+    {
+      "id": "licao-0004",
+      "tipo": "licao",
+      "status": "candidata",
+      "papeis": [
+        "dev",
+        "qa"
+      ],
+      "stack": []
+    },
+    {
+      "id": "licao-0005",
+      "tipo": "licao",
+      "status": "candidata",
+      "papeis": [
+        "arquiteto",
+        "qa"
+      ],
+      "stack": []
+    },
+    {
+      "id": "licao-0006",
+      "tipo": "licao",
+      "status": "candidata",
+      "papeis": [
+        "qa"
+      ],
+      "stack": []
+    },
+    {
+      "id": "licao-0007",
+      "tipo": "licao",
+      "status": "candidata",
+      "papeis": [
+        "arquiteto"
+      ],
+      "stack": []
+    },
+    {
+      "id": "licao-0008",
+      "tipo": "licao",
+      "status": "candidata",
+      "papeis": [
+        "devops"
+      ],
+      "stack": []
+    },
+    {
+      "id": "licao-0009",
+      "tipo": "licao",
+      "status": "candidata",
+      "papeis": [
+        "analista",
+        "pm",
+        "po",
+        "sm",
+        "arquiteto",
+        "dados",
+        "dev",
+        "qa",
+        "devops",
+        "ux"
+      ],
+      "stack": []
+    }
+  ],
+  "arestas": [
+    {
+      "de": "licao-0001",
+      "para": "papel:dev"
+    },
+    {
+      "de": "licao-0001",
+      "para": "papel:qa"
+    },
+    {
+      "de": "licao-0002",
+      "para": "papel:dev"
+    },
+    {
+      "de": "licao-0002",
+      "para": "papel:arquiteto"
+    },
+    {
+      "de": "licao-0003",
+      "para": "papel:dev"
+    },
+    {
+      "de": "licao-0003",
+      "para": "papel:qa"
+    },
+    {
+      "de": "licao-0004",
+      "para": "papel:dev"
+    },
+    {
+      "de": "licao-0004",
+      "para": "papel:qa"
+    },
+    {
+      "de": "licao-0005",
+      "para": "papel:arquiteto"
+    },
+    {
+      "de": "licao-0005",
+      "para": "papel:qa"
+    },
+    {
+      "de": "licao-0006",
+      "para": "papel:qa"
+    },
+    {
+      "de": "licao-0007",
+      "para": "papel:arquiteto"
+    },
+    {
+      "de": "licao-0008",
+      "para": "papel:devops"
+    },
+    {
+      "de": "licao-0009",
+      "para": "papel:analista"
+    },
+    {
+      "de": "licao-0009",
+      "para": "papel:pm"
+    },
+    {
+      "de": "licao-0009",
+      "para": "papel:po"
+    },
+    {
+      "de": "licao-0009",
+      "para": "papel:sm"
+    },
+    {
+      "de": "licao-0009",
+      "para": "papel:arquiteto"
+    },
+    {
+      "de": "licao-0009",
+      "para": "papel:dados"
+    },
+    {
+      "de": "licao-0009",
+      "para": "papel:dev"
+    },
+    {
+      "de": "licao-0009",
+      "para": "papel:qa"
+    },
+    {
+      "de": "licao-0009",
+      "para": "papel:devops"
+    },
+    {
+      "de": "licao-0009",
+      "para": "papel:ux"
+    }
+  ]
+}
