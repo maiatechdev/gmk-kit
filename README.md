@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="GMK Kit: dez agentes de produto e desenvolvimento para assistentes de código" width="100%">
+  <img src="assets/banner.svg" alt="GMK Kit: dez agentes para Claude Code, Codex, Cursor, GitHub Copilot, Antigravity, Gemini CLI e OpenCode" width="100%">
 </p>
 
 <p align="center">
@@ -11,6 +11,7 @@
 
 <p align="center">
   <b>Um time completo, com papéis claros, um ciclo de entrega e uma memória de boas práticas.</b><br>
+  Funciona com o assistente de código que você já usa.<br>
   <a href="#instalação">Instalação</a> ·
   <a href="#o-time">O time</a> ·
   <a href="#como-o-trabalho-anda">Fluxo</a> ·
@@ -26,24 +27,19 @@ Pedir tudo a um único assistente mistura decisão de produto, código e revisã
 
 ## Instalação
 
-### Claude Code
+Escolha a sua ferramenta. O modelo (Claude, GPT, Gemini e outros) é o que ela estiver usando.
 
-Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), do Git e do Node.js.
+| Ferramenta | Como instalar | Como chamar um agente |
+|---|---|---|
+| Codex | `npx github:maiatechdev/gmk-kit` | `$gmk-sm` |
+| Cursor (Grok Build) | `npx github:maiatechdev/gmk-kit` | `/gmk-sm` |
+| GitHub Copilot | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` |
+| Antigravity | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` |
+| Gemini CLI | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` |
+| OpenCode | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` |
+| Claude Code | plugin (abaixo) | `/gmk:sm` |
 
-```bash
-claude plugin marketplace add maiatechdev/gmk-kit
-claude plugin install gmk@gmk-kit
-```
-
-Reinicie e comece:
-
-```text
-/gmk:sm *rascunhar  quero uma lista de tarefas com criar, concluir e excluir
-```
-
-> A instalação traz junto a `taste-skill` (mais de 100 MB) e a `impeccable`, que tem hooks próprios e baixa um executável na primeira execução.
-
-### Codex, Cursor, GitHub Copilot, Antigravity, Gemini CLI e OpenCode
+### Com npx
 
 Na pasta do seu projeto (precisa do Git e do Node.js 18+):
 
@@ -51,19 +47,32 @@ Na pasta do seu projeto (precisa do Git e do Node.js 18+):
 npx github:maiatechdev/gmk-kit
 ```
 
-Os agentes vão para `.agents/skills/`, no formato Agent Skills, e o grafo para `.gmk/`. Depois peça pelo nome, por exemplo: `use a skill gmk-sm e rascunhe uma lista de tarefas`.
+Os agentes vão para `.agents/skills/`, no formato Agent Skills, e o grafo para `.gmk/`. Depois peça, por exemplo:
 
-O modelo é o que a sua ferramenta estiver usando. Em um chat sem acesso aos arquivos do projeto, o kit não funciona.
+```text
+use a skill gmk-sm para rascunhar uma lista de tarefas com criar, concluir e excluir
+```
 
-| | Claude Code | Outras ferramentas |
+### No Claude Code
+
+```bash
+claude plugin marketplace add maiatechdev/gmk-kit
+claude plugin install gmk@gmk-kit
+```
+
+> O plugin traz junto a `taste-skill` (mais de 100 MB) e a `impeccable`, que tem hooks próprios e baixa um executável na primeira execução.
+
+### O que muda entre um e outro
+
+| | Claude Code | Demais ferramentas |
 |---|---|---|
 | Os dez agentes e o grafo | sim | sim |
 | `startup-founder` e `frontend-design` | sim | sim |
-| `impeccable` e `taste-skill` | sim | instale pelos projetos originais |
+| `impeccable` e `taste-skill` | instaladas junto | instale pelos projetos originais |
 | Agente em contexto separado | sim | depende da ferramenta |
 | Confirmação automática antes de publicar | sim | não: vale a regra escrita no agente |
 
-A instalação fora do Claude Code é recente e ainda não foi testada em cada ferramenta. Se algo falhar, abra uma issue.
+O kit precisa de acesso aos arquivos do projeto, então não funciona em um chat comum. A instalação com `npx` é recente e ainda não foi testada dentro de cada ferramenta. Se algo falhar, abra uma issue.
 
 ## O time
 
@@ -71,18 +80,18 @@ A instalação fora do Claude Code é recente e ainda não foi testada em cada f
   <img src="assets/agentes.svg" alt="Os dez agentes: Sócrates (analista), Platão (PM), Aristóteles (PO), Zenão (SM), Pitágoras (arquiteto), Kepler (dados), Epicuro (UX), Arquimedes (dev), Galileu (QA) e Heráclito (DevOps)" width="100%">
 </p>
 
-| Comando | Nome | Papel | Exemplo |
+| Agente | Nome | Papel | Exemplo |
 |---|---|---|---|
-| `/gmk:analista` | Sócrates | Pesquisar e descobrir | `*ajuda` |
-| `/gmk:pm` | Platão | Definir produto, PRD e epics | `*ajuda` |
-| `/gmk:po` | Aristóteles | Validar story e cuidar do backlog | `*ajuda` |
-| `/gmk:sm` | Zenão | Escrever a story | `*rascunhar` |
-| `/gmk:arquiteto` | Pitágoras | Desenhar a arquitetura | `*ajuda` |
-| `/gmk:dados` | Kepler | Modelar e operar dados | `*ajuda` |
-| `/gmk:ux` | Epicuro | Desenhar a experiência | `*tokens` |
-| `/gmk:dev` | Arquimedes | Implementar uma story | `*desenvolver 1.2` |
-| `/gmk:qa` | Galileu | Revisar e emitir o veredito | `*revisar 1.2` |
-| `/gmk:devops` | Heráclito | Publicar com autorização | `*ajuda` |
+| `gmk-analista` | Sócrates | Pesquisar e descobrir | `*ajuda` |
+| `gmk-pm` | Platão | Definir produto, PRD e epics | `*ajuda` |
+| `gmk-po` | Aristóteles | Validar story e cuidar do backlog | `*ajuda` |
+| `gmk-sm` | Zenão | Escrever a story | `*rascunhar` |
+| `gmk-arquiteto` | Pitágoras | Desenhar a arquitetura | `*ajuda` |
+| `gmk-dados` | Kepler | Modelar e operar dados | `*ajuda` |
+| `gmk-ux` | Epicuro | Desenhar a experiência | `*tokens` |
+| `gmk-dev` | Arquimedes | Implementar uma story | `*desenvolver 1.2` |
+| `gmk-qa` | Galileu | Revisar e emitir o veredito | `*revisar 1.2` |
+| `gmk-devops` | Heráclito | Publicar com autorização | `*ajuda` |
 
 `*ajuda` mostra os comandos de cada agente.
 
@@ -94,7 +103,7 @@ A instalação fora do Claude Code é recente e ainda não foi testada em cada f
 
 Pedido pequeno pode começar direto no `sm`. A story passa por `Draft` → `Ready` → `InProgress` → `InReview` → `Done`, e o `qa` a devolve para `InProgress` quando há o que corrigir.
 
-No Claude Code, um hook pede sua confirmação antes de `git push`, criação ou merge de PR e release.
+No plugin do Claude Code, um hook também pede sua confirmação antes de `git push`, criação ou merge de PR e release.
 
 ## Grafo de práticas
 
@@ -108,15 +117,15 @@ Cada lição é um arquivo Markdown ligado a papéis e tecnologias. **Os agentes
   <img src="assets/terminal.svg" alt="Saída do comando que lista as nove lições iniciais" width="70%">
 </p>
 
-No Claude Code, na raiz de um clone deste repositório (nas outras ferramentas, o script está em `.gmk/scripts/`):
+Em um projeto instalado com `npx`:
 
 ```bash
-node plugins/gmk/scripts/grafo.mjs listar
-node plugins/gmk/scripts/grafo.mjs aprovar licao-0001
-node plugins/gmk/scripts/grafo.mjs compilar
+node .gmk/scripts/grafo.mjs listar
+node .gmk/scripts/grafo.mjs aprovar licao-0001
+node .gmk/scripts/grafo.mjs compilar
 ```
 
-O Claude Code usa uma cópia do plugin: aprove antes de instalar, ou atualize o plugin depois.
+No plugin do Claude Code, o script fica em `plugins/gmk/scripts/` de um clone deste repositório. Aprove antes de instalar, ou atualize o plugin depois.
 
 ## Skills
 
@@ -126,16 +135,6 @@ O Claude Code usa uma cópia do plugin: aprove antes de instalar, ou atualize o 
 | `frontend-design` | componentes e direção visual | [anthropics/skills](https://github.com/anthropics/skills), Apache-2.0 |
 | `impeccable` | design e auditoria de interfaces | [pbakaus/impeccable](https://github.com/pbakaus/impeccable), Apache-2.0 |
 | `taste-skill` | páginas sem cara de template | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill), MIT |
-
-## Testar sem instalar
-
-```bash
-git clone https://github.com/maiatechdev/gmk-kit
-cd gmk-kit
-claude --plugin-dir ./plugins/gmk
-```
-
-Nesse modo as dependências (`impeccable` e `taste-skill`) não são instaladas.
 
 ## Estado do projeto
 
