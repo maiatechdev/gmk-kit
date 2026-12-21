@@ -142,6 +142,23 @@ node .gmk/scripts/grafo.mjs compilar
 
 No plugin do Claude Code, o script fica em `plugins/gmk/scripts/` de um clone deste repositório. Mude antes de instalar, ou atualize o plugin depois.
 
+## Ágora: o escritório dos agentes
+
+![A Ágora observando uma sessão](assets/agora.png)
+
+Um escritório em 3D, no seu navegador, que mostra o que o Claude Code está fazendo: qual agente trabalha, em que arquivo ou comando, quem chamou quem e quando há um pedido de permissão esperando você.
+
+```bash
+npx github:maiatechdev/gmk-kit agora caminho/do/projeto
+```
+
+Abra http://127.0.0.1:4477 e inicie uma sessão nova do Claude Code na pasta. Os dez filósofos representam os agentes GMK; a sessão principal e os demais subagentes aparecem como Claude.
+
+- Esta versão **só observa**: aprovar e enviar tarefas pela tela ainda não existe.
+- Funciona com o Claude Code. Outras ferramentas ainda não enviam eventos.
+- O comando adiciona hooks assíncronos em `.claude/settings.local.json` e copia `gancho.mjs` para `.gmk/agora/`. Para remover os hooks: `npx github:maiatechdev/gmk-kit agora caminho/do/projeto --desligar`.
+- Tudo fica no seu computador. O hook envia nome da ferramenta, caminho, comando ou começo do pedido, sem o conteúdo de arquivos; senhas e tokens em formatos comuns são mascarados, mas a máscara não pega todos os casos.
+
 ## Skills
 
 | Skill | Para quê | Origem |
