@@ -144,7 +144,9 @@ No plugin do Claude Code, o script fica em `plugins/gmk/scripts/` de um clone de
 
 ## Ágora: o escritório dos agentes
 
-![A Ágora observando uma sessão](assets/agora.png)
+<p align="center">
+  <img src="assets/agora-fluxo.gif" alt="Demonstração: uma tarefa passa por Arquimedes, Galileu e Heráclito no escritório 3D, chega a Feito no kanban e, em seguida, o grafo de práticas mostra as lições de cada agente" width="100%">
+</p>
 
 Um escritório em 3D, no seu navegador, que mostra o que o Claude Code está fazendo: qual agente trabalha, em que arquivo ou comando, quem chamou quem e quando há um pedido de permissão esperando você.
 
@@ -158,6 +160,24 @@ Abra http://127.0.0.1:4477 e inicie uma sessão nova do Claude Code na pasta. Os
 - Funciona com o Claude Code. Outras ferramentas ainda não enviam eventos.
 - O comando adiciona hooks assíncronos em `.claude/settings.local.json` e copia `gancho.mjs` para `.gmk/agora/`. Para remover os hooks: `npx github:maiatechdev/gmk-kit agora caminho/do/projeto --desligar`.
 - Tudo fica no seu computador. O hook envia nome da ferramenta, caminho, comando ou começo do pedido, sem o conteúdo de arquivos; senhas e tokens em formatos comuns são mascarados, mas a máscara não pega todos os casos.
+
+### O fluxo de uma tarefa
+
+1. Você pede no Claude Code, e a sessão principal chama o agente.
+2. O agente vai até a mesa; cada arquivo e comando aparece na lista de atividade.
+3. Galileu revisa no Areópago.
+4. Se algo precisar da sua permissão, a tela avisa. A resposta é dada no terminal.
+5. O cartão chega a **Feito** no kanban.
+
+As imagens abaixo são uma demonstração com uma tarefa de exemplo.
+
+| Revisão | Pedido de permissão |
+|---|---|
+| ![Galileu revisando no Areópago](assets/agora-revisao.png) | ![Aviso de permissão para o git push](assets/agora-permissao.png) |
+| **Quadro kanban** | **Modo claro** |
+| ![Quadro kanban com as tarefas concluídas](assets/agora-kanban.png) | ![Escritório no modo claro](assets/agora.png) |
+
+A constelação de práticas é aberta à parte, com `node .gmk/scripts/grafo.mjs interface` (veja [Grafo de práticas](#grafo-de-práticas)).
 
 ## Skills
 
