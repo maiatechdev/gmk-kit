@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GMK Kit · Grafo de práticas</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f1424;color:#f4efe6;font:14px/1.5 system-ui,sans-serif;display:flex;height:100vh;overflow:hidden}
+#palco{flex:1;min-width:0;position:relative}
+canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
+aside{width:340px;background:#181f35;border-left:1px solid #2b3554;padding:18px;overflow-y:auto}
+h1{font-size:17px;margin:0 0 12px}
+h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#9aa3bd;margin:18px 0 6px}
+input[type=search]{width:100%;padding:8px 10px;border-radius:8px;border:1px solid #2b3554;background:#0f1424;color:inherit}
+label{display:block;cursor:pointer}
+.bola{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 6px}
+#info{white-space:pre-wrap;overflow-wrap:anywhere}
+.item{display:block;width:100%;text-align:left;background:none;border:0;color:#5fc4b8;padding:2px 0;cursor:pointer;font:inherit}
+code{display:block;background:#0f1424;padding:8px;border-radius:8px;font-size:12px;margin:8px 0}
+.acao{background:#e0b15a;color:#181f35;border:0;border-radius:8px;padding:7px 12px;cursor:pointer;font:inherit}
+@media(max-width:700px){body{flex-direction:column}aside{width:100%;height:45vh;border-left:0;border-top:1px solid #2b3554}}
+</style>
+</head>
+<body>
+<div id="palco"><canvas></canvas></div>
+<aside>
+<h1>Grafo de práticas</h1>
+<input type="search" id="busca" placeholder="Buscar lição, papel ou tecnologia" aria-label="Buscar">
+<h2>Mostrar</h2>
+<div id="filtros"></div>
+<h2>Selecionado</h2>
+<div id="info">Clique em um nó. Arraste para mover e use a roda do mouse para aproximar.</div>
+</aside>
+<script>
+const DADOS = /*DADOS*/null
+const CORES = { aprovada: '#5fc4b8', candidata: '#e0b15a', aposentada: '#6b7391', papel: '#f4efe6', stack: '#b48ce8' }
+const ROTULOS = { aprovada: 'Lições aprovadas', candidata: 'Lições candidatas', aposentada: 'Lições aposentadas', papel: 'Papéis', stack: 'Tecnologias' }
+const tela = document.querySelector('canvas'), ctx = tela.getContext('2d')
+const nos = DADOS.nos.map((n, i) => ({ ...n, x: Math.cos(i * 2.4) * (40 + i * 9), y: Math.sin(i * 2.4) * (40 + i * 9), vx: 0, vy: 0 }))
+const porId = new Map(nos.map(n => [n.id, n]))
+const arestas = DADOS.arestas.map(a => [porId.get(a.de), porId.get(a.para)])
+const vizinhos = new Map(nos.map(n => [n, new Set()]))
+for (const [a, b] of arestas) { vizinhos.get(a).add(b); vizinhos.get(b).add(a) }
+
+const oculto = new Set()
+let zoom = 1, px = 0, py = 0, foco = null, preso = null, termo = '', energia = 1, L = 0, A = 0
+const visivel = n => !oculto.has(n.grupo)
+const combina = n => !termo || (n.rotulo + ' ' + n.id + ' ' + (n.texto || '')).toLowerCase().includes(termo)
+const raio = n => n.grupo === 'papel' ? 13 : n.grupo === 'stack' ? 10 : 8
+
+function simular() {
+  const ativos = nos.filter(visivel)
+  for (let i = 0; i < ativos.length; i++) {
+    const a = ativos[i]
+    for (let j = i + 1; j < ativos.length; j++) {
+      const b = ativos[j], dx = a.x - b.x || .1, dy = a.y - b.y || .1, d2 = Math.max(dx * dx + dy * dy, 100)
+      const f = 2600 / d2 / Math.sqrt(d2)
+      a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f
+    }
+    a.vx -= a.x * .004; a.vy -= a.y * .004
+  }
+  for (const [a, b] of arestas) {
+    if (!visivel(a) || !visivel(b)) continue
+    const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1, f = (d - 90) * .008 / d
+    a.vx += dx * f; a.vy += dy * f; b.vx -= dx * f; b.vy -= dy * f
+  }
+  for (const n of ativos) {
+    if (n !== preso) { n.x += n.vx * energia; n.y += n.vy * energia }
+    n.vx *= .82; n.vy *= .82
+  }
+}
+
+function desenhar() {
+  if (energia > .02) { simular(); energia *= .994 }
+  ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0)
+  ctx.clearRect(0, 0, L, A)
+  ctx.translate(L / 2 + px, A / 2 + py); ctx.scale(zoom, zoom)
+  const perto = n => !foco || n === foco || vizinhos.get(foco).has(n)
+  for (const [a, b] of arestas) {
+    if (!visivel(a) || !visivel(b)) continue
+    const forte = foco && (a === foco || b === foco)
+    ctx.strokeStyle = forte ? '#e0b15a' : '#2b3554'
+    ctx.globalAlpha = foco && !forte ? .25 : 1
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke()
+  }
+  ctx.textAlign = 'center'; ctx.font = '11px system-ui'
+  for (const n of nos.filter(visivel)) {
+    ctx.globalAlpha = combina(n) && perto(n) ? 1 : .15
+    ctx.fillStyle = CORES[n.grupo]
+    ctx.beginPath(); ctx.arc(n.x, n.y, raio(n), 0, 7); ctx.fill()
+    if (n === foco) { ctx.strokeStyle = '#fff'; ctx.stroke() }
+    ctx.fillStyle = '#c9cfe0'
+    const curto = n.rotulo.length > 30 && n !== foco ? n.rotulo.slice(0, 29) + '…' : n.rotulo
+    if (n.grupo === 'papel' || zoom > 1.3 || n === foco || (foco && perto(n)) || (termo && combina(n)))
+      ctx.fillText(curto, n.x, n.y + raio(n) + 13)
+  }
+  ctx.globalAlpha = 1
+  requestAnimationFrame(desenhar)
+}
+
+function el(tag, texto, classe) {
+  const e = document.createElement(tag)
+  if (texto) e.textContent = texto
+  if (classe) e.className = classe
+  return e
+}
+
+function selecionar(n) {
+  foco = n
+  const info = document.querySelector('#info')
+  info.replaceChildren()
+  if (!n) { info.textContent = 'Clique em um nó.'; return }
+  info.append(el('strong', n.rotulo))
+  if (n.texto) info.append(el('div', `${n.id} · ${n.grupo}\nOrigem: ${n.origem || 'não informada'}\n\n${n.texto}`))
+  info.append(el('h2', 'Ligações (' + vizinhos.get(n).size + ')'))
+  for (const v of vizinhos.get(n)) {
+    const b = el('button', v.rotulo, 'item'); b.onclick = () => selecionar(v); info.append(b)
+  }
+  if (n.grupo === 'candidata') {
+    const comando = `${DADOS.script} aprovar ${n.id}`
+    const botao = el('button', 'Copiar comando para aprovar', 'acao')
+    botao.onclick = () => navigator.clipboard.writeText(comando).then(() => botao.textContent = 'Copiado', () => botao.textContent = 'Copie o comando acima')
+    info.append(el('code', comando), botao)
+  }
+}
+
+for (const [grupo, rotulo] of Object.entries(ROTULOS)) {
+  const total = nos.filter(n => n.grupo === grupo).length
+  const caixa = el('input'); caixa.type = 'checkbox'; caixa.checked = true
+  caixa.onchange = () => { caixa.checked ? oculto.delete(grupo) : oculto.add(grupo); if (foco && !visivel(foco)) selecionar(null); energia = 1 }
+  const bola = el('span', '', 'bola'); bola.style.background = CORES[grupo]
+  const linha = el('label'); linha.append(caixa, bola, `${rotulo} (${total})`)
+  document.querySelector('#filtros').append(linha)
+}
+const busca = document.querySelector('#busca')
+busca.oninput = () => termo = busca.value.trim().toLowerCase()
+busca.onkeydown = e => { if (e.key === 'Enter') { const n = nos.find(n => visivel(n) && combina(n)); if (n) selecionar(n) } }
+
+const mundo = e => ({ x: (e.offsetX - L / 2 - px) / zoom, y: (e.offsetY - A / 2 - py) / zoom })
+let ultimo = null, arrastou = 0
+tela.onpointerdown = e => {
+  const p = mundo(e)
+  preso = nos.find(n => visivel(n) && Math.hypot(n.x - p.x, n.y - p.y) < raio(n) + 5) || null
+  ultimo = e; arrastou = 0; tela.setPointerCapture(e.pointerId)
+}
+tela.onpointermove = e => {
+  if (!ultimo) return
+  const dx = e.clientX - ultimo.clientX, dy = e.clientY - ultimo.clientY
+  arrastou += Math.abs(dx) + Math.abs(dy)
+  if (preso) { Object.assign(preso, mundo(e)); energia = Math.max(energia, .3) } else { px += dx; py += dy }
+  ultimo = e
+}
+tela.onpointerup = () => { if (arrastou < 5) selecionar(preso); preso = null; ultimo = null }
+tela.onpointercancel = () => { preso = null; ultimo = null }
+tela.addEventListener('wheel', e => {
+  e.preventDefault()
+  const p = mundo(e)
+  zoom = Math.min(4, Math.max(.3, zoom * Math.exp(-e.deltaY * .001)))
+  px = e.offsetX - L / 2 - p.x * zoom; py = e.offsetY - A / 2 - p.y * zoom
+}, { passive: false })
+new ResizeObserver(([{ contentRect: r }]) => {
+  L = r.width; A = r.height; tela.width = L * devicePixelRatio; tela.height = A * devicePixelRatio
+  zoom = Math.min(1.4, Math.max(.5, Math.min(L, A) / 520))
+}).observe(document.querySelector('#palco'))
+desenhar()
+</script>
+</body>
+</html>

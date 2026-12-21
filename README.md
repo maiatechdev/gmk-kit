@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-e0b15a" alt="Licença MIT">
   <img src="https://img.shields.io/badge/Agent%20Skills-compat%C3%ADvel-5fc4b8" alt="Formato Agent Skills">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.6.0-181f35" alt="Versão 0.6.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.7.0-181f35" alt="Versão 0.7.0">
   <img src="https://img.shields.io/badge/idioma-pt--BR-181f35" alt="Em português">
 </p>
 
@@ -117,9 +117,16 @@ Cada lição é um arquivo Markdown ligado a papéis e tecnologias. **Os agentes
   <img src="assets/terminal.svg" alt="Saída do comando que lista as nove lições iniciais" width="70%">
 </p>
 
+A interface é um único arquivo HTML, que abre no navegador sem servidor nem internet. Ela mostra lições, papéis e tecnologias ligados entre si, com busca, filtros e o texto de cada lição. Gere de novo depois de mudar uma lição.
+
+<p align="center">
+  <img src="assets/interface.png" alt="Interface do grafo de práticas, com uma lição candidata selecionada" width="100%">
+</p>
+
 Em um projeto instalado com `npx`:
 
 ```bash
+node .gmk/scripts/grafo.mjs interface   # cria .gmk/grafo.html
 node .gmk/scripts/grafo.mjs listar
 node .gmk/scripts/grafo.mjs aprovar licao-0001
 node .gmk/scripts/grafo.mjs compilar

@@ -1,6 +1,6 @@
-// Uso: grafo.mjs consultar <papel> [stack] | listar | aprovar <id> | aposentar <id> | compilar
+// Uso: grafo.mjs consultar <papel> [stack] | listar | aprovar <id> | aposentar <id> | compilar | interface
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, dirname } from 'node:path'
+import { join, dirname, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'knowledge')
@@ -30,6 +30,23 @@ if (cmd === 'consultar') {
   const arestas = nos.flatMap(n => n.papeis.map(p => ({ de: n.id, para: 'papel:' + p })))
   writeFileSync(join(dir, 'graph.json'), JSON.stringify({ nos: nos.map(({ id, tipo, status, papeis, stack }) => ({ id, tipo, status, papeis, stack })), arestas }, null, 2))
   console.log(`graph.json: ${nos.length} nós, ${arestas.length} ligações`)
+} else if (cmd === 'interface') {
+  const aqui = dirname(fileURLToPath(import.meta.url))
+  const papeis = ['analista', 'pm', 'po', 'sm', 'arquiteto', 'dados', 'ux', 'dev', 'qa', 'devops']
+  const stacks = [...new Set(nos.flatMap(n => n.stack))]
+  const dados = {
+    script: 'node "' + (relative(process.cwd(), fileURLToPath(import.meta.url)) || 'grafo.mjs').replaceAll('\\', '/') + '"',
+    nos: [
+      ...nos.map(n => ({ id: n.id, grupo: n.status, rotulo: n.corpo.split('\n')[0].replace('# ', ''), origem: n.origem, texto: n.corpo.split('\n').slice(1).join('\n').replaceAll('**', '').trim() })),
+      ...[...new Set([...papeis, ...nos.flatMap(n => n.papeis)])].map(p => ({ id: 'papel:' + p, grupo: 'papel', rotulo: p })),
+      ...stacks.map(s => ({ id: 'stack:' + s, grupo: 'stack', rotulo: s })),
+    ],
+    arestas: nos.flatMap(n => [...n.papeis.map(p => ({ de: n.id, para: 'papel:' + p })), ...n.stack.map(s => ({ de: n.id, para: 'stack:' + s }))]),
+  }
+  const saida = join(aqui, '..', 'grafo.html')
+  const json = JSON.stringify(dados).replaceAll('<', '\\u003c')
+  writeFileSync(saida, readFileSync(join(aqui, 'interface.html'), 'utf8').replace('/*DADOS*/null', () => json))
+  console.log('Interface criada. Abra no navegador: ' + saida)
 } else {
-  console.error('Uso: consultar <papel> [stack] | listar | aprovar <id> | aposentar <id> | compilar'); process.exit(1)
+  console.error('Uso: consultar <papel> [stack] | listar | aprovar <id> | aposentar <id> | compilar | interface'); process.exit(1)
 }

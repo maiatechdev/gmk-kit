@@ -46,10 +46,12 @@ for (const nome of readdirSync(join(origem, 'skills'))) {
 
 // Grafo: o script é atualizado; lições já existentes (e suas aprovações) ficam.
 cpSync(join(origem, 'scripts', 'grafo.mjs'), join(destino, '.gmk', 'scripts', 'grafo.mjs'), { recursive: true })
+cpSync(join(origem, 'scripts', 'interface.html'), join(destino, '.gmk', 'scripts', 'interface.html'))
 cpSync(join(origem, 'knowledge'), join(destino, '.gmk', 'knowledge'), { recursive: true, force: false })
 
 console.log(`GMK Kit instalado em ${destino}
 - ${agentes.length} agentes em .agents/skills/gmk-*
 - grafo de práticas em .gmk/
 
+Ver o grafo:     node .gmk/scripts/grafo.mjs interface
 Aprovar lições:  node .gmk/scripts/grafo.mjs listar`)
