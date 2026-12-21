@@ -148,7 +148,7 @@ No plugin do Claude Code, o script fica em `plugins/gmk/scripts/` de um clone de
   <img src="assets/agora-fluxo.gif" alt="Demonstração: uma tarefa passa por Arquimedes, Galileu e Heráclito no escritório 3D, chega a Feito no kanban e, em seguida, o grafo de práticas mostra as lições de cada agente" width="100%">
 </p>
 
-Um escritório em 3D, no seu navegador, que mostra o que o Claude Code está fazendo: qual agente trabalha, em que arquivo ou comando, quem chamou quem e quando há um pedido de permissão esperando você.
+Um escritório em 3D, no seu navegador, que mostra o que o Claude Code está fazendo: qual agente trabalha, em que arquivo ou comando, quem chamou quem e quando há um pedido de permissão esperando você. Pelo chat da própria Ágora você conversa com o Claude, e o botão **Grafo de práticas** abre a constelação sem sair da tela.
 
 ```bash
 npx github:maiatechdev/gmk-kit agora caminho/do/projeto
@@ -156,17 +156,19 @@ npx github:maiatechdev/gmk-kit agora caminho/do/projeto
 
 Abra http://127.0.0.1:4477 e inicie uma sessão nova do Claude Code na pasta. Os dez filósofos representam os agentes GMK; a sessão principal e os demais subagentes aparecem como Claude.
 
-- Esta versão **só observa**: aprovar e enviar tarefas pela tela ainda não existe.
+- **Chat com o Claude:** a caixa de mensagem da Ágora executa o `claude` (modo `-p`) na pasta observada e mantém a mesma conversa entre as mensagens. O escritório se anima com os eventos dessa conversa, como em qualquer sessão. É preciso ter o Claude Code instalado e logado; cada mensagem usa o seu plano ou a sua chave, como no terminal. O botão **Parar** interrompe a resposta.
+- **Permissões:** sem tela de terminal, o Claude do chat não consegue pedir autorização. Ferramentas que exigem permissão são negadas, então ele lê e responde, mas não edita nem roda comandos. Para liberar edição de arquivos no chat, inicie com `--editar` (usa `--permission-mode acceptEdits`). Aprovar pedidos pela tela ainda não existe; as sessões abertas no terminal continuam pedindo permissão no terminal.
+- **Grafo de práticas:** o botão no topo abre a constelação do projeto (lições aprovadas, agentes e stacks) em cima do escritório. Ela é gerada na hora a partir de `.gmk/knowledge/`.
 - Funciona com o Claude Code. Outras ferramentas ainda não enviam eventos.
 - O comando adiciona hooks assíncronos em `.claude/settings.local.json` e copia `gancho.mjs` para `.gmk/agora/`. Para remover os hooks: `npx github:maiatechdev/gmk-kit agora caminho/do/projeto --desligar`.
-- Tudo fica no seu computador. O hook envia nome da ferramenta, caminho, comando ou começo do pedido, sem o conteúdo de arquivos; senhas e tokens em formatos comuns são mascarados, mas a máscara não pega todos os casos.
+- Tudo fica no seu computador. A Ágora só atende `127.0.0.1`; o chat exige um token gerado a cada execução e recusa pedidos vindos de outros sites. O hook envia nome da ferramenta, caminho, comando ou começo do pedido, sem o conteúdo de arquivos; senhas e tokens em formatos comuns são mascarados, mas a máscara não pega todos os casos.
 
 ### O fluxo de uma tarefa
 
 1. Você pede no Claude Code, e a sessão principal chama o agente.
 2. O agente vai até a mesa; cada arquivo e comando aparece na lista de atividade.
 3. Galileu revisa no Areópago.
-4. Se algo precisar da sua permissão, a tela avisa. A resposta é dada no terminal.
+4. Se algo precisar da sua permissão numa sessão do terminal, a tela avisa. A resposta é dada no terminal.
 5. O cartão chega a **Feito** no kanban.
 
 As imagens abaixo são uma demonstração com uma tarefa de exemplo.
@@ -177,7 +179,7 @@ As imagens abaixo são uma demonstração com uma tarefa de exemplo.
 | **Quadro kanban** | **Modo claro** |
 | ![Quadro kanban com as tarefas concluídas](assets/agora-kanban.png) | ![Escritório no modo claro](assets/agora.png) |
 
-A constelação de práticas é aberta à parte, com `node .gmk/scripts/grafo.mjs interface` (veja [Grafo de práticas](#grafo-de-práticas)).
+A constelação de práticas também abre sozinha com `node .gmk/scripts/grafo.mjs interface` (veja [Grafo de práticas](#grafo-de-práticas)).
 
 ## Skills
 

@@ -141,16 +141,23 @@ const TALK=[['sm','Reunião aberta. Cada um diz onde está em uma frase.'],['pm'
 function meet(){if(meeting)return;meeting={k:0,t:0,arrived:0};$('#meet').disabled=true;$('#meet').textContent='Em reunião';
  A.forEach((a,i)=>{if(a.task){const c=a.task;c.busy=false;if(c.col===1)c.col=0;a.task=null;a.work=0}const t=i/A.length*Math.PI*2;go(a,-11.7+Math.cos(t)*3.5,-6.8+Math.sin(t)*3.5,()=>meeting&&meeting.arrived++,false,Math.atan2(-Math.cos(t),-Math.sin(t)))});board();line('Sala','#8f96b8','Todos chamados para o Simpósio.')}
 function endMeeting(){meeting=null;$('#meet').disabled=false;$('#meet').textContent='Chamar reunião';A.forEach(rest);card('Cadastro em 3 campos','ux');card('Índice por e-mail','dados')}
-function send(){const t=$('#msg').value.trim(),to=$('#to').value;if(!t)return;$('#msg').value='';line('Você','#e8d9a8',(to==='todos'?'@todos ':'@'+by(to).n+' ')+t);
+function send(){if(LIVE)return talk();const t=$('#msg').value.trim(),to=$('#to').value;if(!t)return;$('#msg').value='';line('Você','#e8d9a8',(to==='todos'?'@todos ':'@'+by(to).n+' ')+t);
  if(to==='todos'){['sm','dev','qa'].forEach((id,k)=>setTimeout(()=>say(by(id),['Anotado, vou organizar no quadro.','Se virar tarefa, eu pego.','Reviso assim que chegar.'][k]+' (simulado)'),500+k*900))}
  else{card(t,to);setTimeout(()=>say(by(to),'Entendido, virou um cartão. (simulado)'),400)}}
 
+// conversa com o Claude (modo ao vivo)
+async function talk(){const t=$('#msg').value.trim();if(!t||$('#send').disabled)return;$('#msg').value='';
+ const aviso=m=>line('Sala','#cf7480',m);
+ try{const r=await fetch('/conversar',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:JSON.stringify({texto:t})});
+  if(r.status===409)aviso('O Claude ainda está respondendo. Espere ou clique em Parar.');else if(!r.ok){aviso('Não consegui enviar ('+r.status+').');$('#msg').value=t}}
+ catch{aviso('Sem conexão com a Ágora.');$('#msg').value=t}}
 // interface
 function pick(id){sel=id;$('#to').value=id;A.forEach(a=>a.ring.visible=a.id===id)}
 function team(){$('#team').innerHTML=A.map(a=>`<div class="p ${a.id===sel?'on':''}" data-id="${a.id}" style="--c:${a.c}"><u></u><div><b>${a.n}</b><small>${a.id} · ${LIVE?esc(a.status||'livre'):meeting?'em reunião':a.task?(a.task.col===3?'aguardando você':['','trabalhando','revisando'][a.task.col]||'trabalhando'):'livre'}</small></div></div>`).join('')}
 $('#team').onclick=e=>{const p=e.target.closest('.p');if(p)pick(p.dataset.id)};
 $('#to').innerHTML='<option value="todos">@todos</option>'+A.map(a=>`<option value="${a.id}">@${a.n}</option>`).join('');
-$('#send').onclick=send;$('#msg').onkeydown=e=>{if(e.key==='Enter')send()};
+$('#send').onclick=send;$('#stop').onclick=()=>fetch('/parar',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:'{}'}).catch(()=>{});
+$('#graph').onclick=()=>{$('#gframe').src='/grafo';$('#grafo').classList.add('open')};$('#closeg').onclick=()=>{$('#grafo').classList.remove('open');$('#gframe').removeAttribute('src')};$('#msg').onkeydown=e=>{if(e.key==='Enter')send()};
 $('#yes').onclick=()=>approve(true);$('#no').onclick=()=>approve(false);$('#meet').onclick=meet;
 $('#openk').onclick=()=>$('#kanban').classList.toggle('open');$('#closek').onclick=()=>$('#kanban').classList.remove('open');
 $('#add').onsubmit=e=>{e.preventDefault();const t=$('#title').value.trim();if(t){card(t,$('#who').value);$('#title').value=''}};
@@ -206,7 +213,7 @@ window.demo={step,meet};
 // ---- ao vivo: eventos reais do Claude Code ----
 function ligar(){
  document.body.classList.add('live');board();
- const pill=$('.pill'),chat=$('#chat');$('aside h2').textContent='Atividade';
+ const pill=$('.pill'),chat=$('#chat');$('aside h2').textContent='Conversa e atividade';$('#msg').placeholder='Converse com o Claude';
  let boot=0,last=0,fresh=true;const sessions=new Set(),waits=new Map();
  const mk=(who,title,col)=>{const c=card(title,who,col);if(cards.length>60)cards.shift();return c};
  const open=(who,sid,key)=>[...cards].reverse().find(c=>c.col<4&&c.who===who&&c.sid===sid&&(!key||c.key===key||!c.key));
@@ -219,6 +226,12 @@ function ligar(){
  const note=(a,t,bubble)=>{if(bubble)say(a,t,false);line(a.n,a.c,t);while(chat.children.length>200)chat.firstChild.remove()};
  function on(e){
   if(e.inicio!==boot){boot=e.inicio;last=0}if(e.n<=last)return;last=e.n;
+  if(e.ev==='Chat'){const c=by('claude');
+   if(e.de==='estado'){$('#send').disabled=e.ocupado;$('#stop').style.display=e.ocupado?'inline-block':'none';c.status=e.ocupado?'pensando':'livre'}
+   else if(e.de==='voce')line('Você','#e8d9a8',e.texto);
+   else if(e.de==='erro')line('Sala','#cf7480',e.texto);
+   else{line('Claude',c.c,e.texto);say(c,e.texto,false)}
+   return}
   const sid=e.sessao,a=by(e.agente)||by('claude'),k=sid+':'+a.id;sessions.add(sid);
   if(['PreToolUse','PostToolUse','PostToolUseFailure','Stop','UserPromptSubmit','SessionEnd'].includes(e.ev)){waits.delete(k)}
   if(e.ev==='SessionStart')note(by('claude'),'Sessão iniciada em '+e.projeto);

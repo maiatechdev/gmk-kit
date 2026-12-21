@@ -1,6 +1,6 @@
-// Uso: grafo.mjs consultar <papel> [stack] | listar | aprovar <id> | aposentar <id> | compilar | interface
+// Uso: grafo.mjs consultar <papel> [stack] | listar | aprovar <id> | aposentar <id> | compilar | interface [arquivo]
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, dirname, relative } from 'node:path'
+import { join, dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'knowledge')
@@ -43,7 +43,7 @@ if (cmd === 'consultar') {
     ],
     arestas: nos.flatMap(n => [...n.papeis.map(p => ({ de: n.id, para: 'papel:' + p })), ...n.stack.map(s => ({ de: n.id, para: 'stack:' + s })), ...n.relacionadas.filter(r => nos.some(x => x.id === r)).map(r => ({ de: n.id, para: r }))]),
   }
-  const saida = join(aqui, '..', 'grafo.html')
+  const saida = arg ? resolve(arg) : join(aqui, '..', 'grafo.html')
   const json = JSON.stringify(dados).replaceAll('<', '\\u003c')
   writeFileSync(saida, readFileSync(join(aqui, 'interface.html'), 'utf8').replace('/*DADOS*/null', () => json))
   console.log('Interface criada. Abra no navegador: ' + saida)
