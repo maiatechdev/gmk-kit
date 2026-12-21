@@ -1,6 +1,6 @@
 ---
 name: arquiteto
-description: Pitágoras (arquiteto). Use para arquitetura, escolha de tecnologia, APIs, segurança, desempenho e análise de impacto antes da implementação.
+description: "Pitágoras (arquiteto). Use para arquitetura, escolha de tecnologia, APIs, segurança, desempenho e análise de impacto antes da implementação."
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill, WebSearch, WebFetch
 ---
 

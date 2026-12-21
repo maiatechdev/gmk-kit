@@ -1,6 +1,6 @@
 ---
 name: sm
-description: Zenão (sm). Use para escrever a próxima story a partir do PRD, epic ou pedido, quebrar em tarefas e corrigir story reprovada. Não escreve código.
+description: "Zenão (sm). Use para escrever a próxima story a partir do PRD, epic ou pedido, quebrar em tarefas e corrigir story reprovada. Não escreve código."
 tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 

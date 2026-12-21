@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="assets/banner.svg" alt="GMK Kit: dez agentes de produto e desenvolvimento para o Claude Code" width="100%">
+  <img src="assets/banner.svg" alt="GMK Kit: dez agentes de produto e desenvolvimento para assistentes de código" width="100%">
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-e0b15a" alt="Licença MIT">
-  <img src="https://img.shields.io/badge/Claude%20Code-plugin-5fc4b8" alt="Plugin do Claude Code">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.5.2-181f35" alt="Versão 0.5.2">
+  <img src="https://img.shields.io/badge/Agent%20Skills-compat%C3%ADvel-5fc4b8" alt="Formato Agent Skills">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.6.0-181f35" alt="Versão 0.6.0">
   <img src="https://img.shields.io/badge/idioma-pt--BR-181f35" alt="Em português">
 </p>
 
@@ -26,20 +26,44 @@ Pedir tudo a um único assistente mistura decisão de produto, código e revisã
 
 ## Instalação
 
-Você precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), do Git e do Node.js.
+### Claude Code
+
+Precisa do [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), do Git e do Node.js.
 
 ```bash
 claude plugin marketplace add maiatechdev/gmk-kit
 claude plugin install gmk@gmk-kit
 ```
 
-Reinicie o Claude Code e comece:
+Reinicie e comece:
 
 ```text
 /gmk:sm *rascunhar  quero uma lista de tarefas com criar, concluir e excluir
 ```
 
 > A instalação traz junto a `taste-skill` (mais de 100 MB) e a `impeccable`, que tem hooks próprios e baixa um executável na primeira execução.
+
+### Codex, Cursor, GitHub Copilot, Antigravity, Gemini CLI e OpenCode
+
+Na pasta do seu projeto (precisa do Git e do Node.js 18+):
+
+```bash
+npx github:maiatechdev/gmk-kit
+```
+
+Os agentes vão para `.agents/skills/`, no formato Agent Skills, e o grafo para `.gmk/`. Depois peça pelo nome, por exemplo: `use a skill gmk-sm e rascunhe uma lista de tarefas`.
+
+O modelo é o que a sua ferramenta estiver usando. Em um chat sem acesso aos arquivos do projeto, o kit não funciona.
+
+| | Claude Code | Outras ferramentas |
+|---|---|---|
+| Os dez agentes e o grafo | sim | sim |
+| `startup-founder` e `frontend-design` | sim | sim |
+| `impeccable` e `taste-skill` | sim | instale pelos projetos originais |
+| Agente em contexto separado | sim | depende da ferramenta |
+| Confirmação automática antes de publicar | sim | não: vale a regra escrita no agente |
+
+A instalação fora do Claude Code é recente e ainda não foi testada em cada ferramenta. Se algo falhar, abra uma issue.
 
 ## O time
 
@@ -70,7 +94,7 @@ Reinicie o Claude Code e comece:
 
 Pedido pequeno pode começar direto no `sm`. A story passa por `Draft` → `Ready` → `InProgress` → `InReview` → `Done`, e o `qa` a devolve para `InProgress` quando há o que corrigir.
 
-Um hook pede sua confirmação antes de `git push`, criação ou merge de PR e release.
+No Claude Code, um hook pede sua confirmação antes de `git push`, criação ou merge de PR e release.
 
 ## Grafo de práticas
 
@@ -84,7 +108,7 @@ Cada lição é um arquivo Markdown ligado a papéis e tecnologias. **Os agentes
   <img src="assets/terminal.svg" alt="Saída do comando que lista as nove lições iniciais" width="70%">
 </p>
 
-Na raiz de um clone deste repositório:
+No Claude Code, na raiz de um clone deste repositório (nas outras ferramentas, o script está em `.gmk/scripts/`):
 
 ```bash
 node plugins/gmk/scripts/grafo.mjs listar

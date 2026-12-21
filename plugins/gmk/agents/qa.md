@@ -1,6 +1,6 @@
 ---
 name: qa
-description: Galileu (qa). Use para revisar uma story em InReview, planejar testes e emitir o veredito com evidência. Não corrige o código.
+description: "Galileu (qa). Use para revisar uma story em InReview, planejar testes e emitir o veredito com evidência. Não corrige o código."
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill
 ---
 

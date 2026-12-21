@@ -1,6 +1,6 @@
 ---
 name: dev
-description: Arquimedes (dev). Use para implementar uma story com status Ready, com testes, corrigir achados do QA ou depurar um erro.
+description: "Arquimedes (dev). Use para implementar uma story com status Ready, com testes, corrigir achados do QA ou depurar um erro."
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill, WebSearch, WebFetch
 ---
 

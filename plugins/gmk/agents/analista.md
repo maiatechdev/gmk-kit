@@ -1,6 +1,6 @@
 ---
 name: analista
-description: Sócrates (analista). Use para pesquisa de mercado e concorrentes, brainstorming, descoberta de um projeto existente, estudo de viabilidade e brief antes do PRD.
+description: "Sócrates (analista). Use para pesquisa de mercado e concorrentes, brainstorming, descoberta de um projeto existente, estudo de viabilidade e brief antes do PRD."
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill, WebSearch, WebFetch
 ---
 

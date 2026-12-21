@@ -1,6 +1,6 @@
 ---
 name: ux
-description: Epicuro (ux). Use para pesquisa com usuários, fluxos, wireframes, especificação de interface, design system, componentes e acessibilidade.
+description: "Epicuro (ux). Use para pesquisa com usuários, fluxos, wireframes, especificação de interface, design system, componentes e acessibilidade."
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill, WebSearch, WebFetch
 ---
 

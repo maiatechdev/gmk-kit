@@ -1,6 +1,6 @@
 ---
 name: po
-description: Aristóteles (po). Use para validar uma story em Draft antes do desenvolvimento, com olhar independente, cuidar do backlog e fechar story concluída. Não escreve código.
+description: "Aristóteles (po). Use para validar uma story em Draft antes do desenvolvimento, com olhar independente, cuidar do backlog e fechar story concluída. Não escreve código."
 tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 

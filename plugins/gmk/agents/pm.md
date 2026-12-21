@@ -1,6 +1,6 @@
 ---
 name: pm
-description: Platão (pm). Use para visão de produto, PRD, epics, priorização, roadmap, escopo e decisão de seguir ou não. Não escreve stories nem código.
+description: "Platão (pm). Use para visão de produto, PRD, epics, priorização, roadmap, escopo e decisão de seguir ou não. Não escreve stories nem código."
 tools: Read, Write, Edit, Grep, Glob, Bash, Skill, WebSearch, WebFetch
 ---
 

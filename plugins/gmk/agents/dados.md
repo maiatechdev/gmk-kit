@@ -1,6 +1,6 @@
 ---
 name: dados
-description: Kepler (dados). Use para modelagem, esquema, migrations, políticas de acesso, desempenho de consultas e operação de banco de dados.
+description: "Kepler (dados). Use para modelagem, esquema, migrations, políticas de acesso, desempenho de consultas e operação de banco de dados."
 tools: Read, Write, Edit, Grep, Glob, Bash, WebSearch, WebFetch
 ---
 

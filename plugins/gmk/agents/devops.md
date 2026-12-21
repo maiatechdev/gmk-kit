@@ -1,6 +1,6 @@
 ---
 name: devops
-description: Heráclito (devops). Use para publicar uma story aprovada: verificações, push, PR, CI, versão, release e limpeza, sempre com autorização do usuário.
+description: "Heráclito (devops). Use para publicar uma story aprovada: verificações, push, PR, CI, versão, release e limpeza, sempre com autorização do usuário."
 tools: Read, Write, Edit, Grep, Glob, Bash
 ---
 
