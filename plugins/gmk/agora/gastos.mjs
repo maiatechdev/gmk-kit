@@ -109,6 +109,42 @@ function lerKit(projeto) {
   return porDia
 }
 
+// ---- Sugestão de modelo: quanto custaria o mesmo trabalho um degrau abaixo ----
+// Não mede qualidade. Só compara preços com os mesmos tokens e aponta onde a troca é mais segura.
+const DEGRAU = { fable: 'opus-5.6', mythos: 'opus-5.6', opus: 'sonnet-5.6', sonnet: 'haiku-5.5' }
+const LEVES = new Set(['sm', 'po', 'devops'])
+const nomeCurto = k => k.split('-')[0]
+function custoEm(e, chave) {
+  const p = chave === 'haiku-5.5' && e.i + e.w5 + e.w1 + e.r > 100000 ? PRECOS['haiku-5.5-prompt-longo'] : PRECOS.modelos[chave]
+  return (e.i * p[0] + e.o * p[1] + e.w5 * p[2] + e.w1 * p[3] + e.r * p[4]) / 1e6
+}
+function sugerirModelos(doMes) {
+  const out = []
+  for (const [papel, es] of doMes) {
+    if (es.length < 5) continue
+    const porModelo = new Map()
+    for (const e of es) {
+      const k = chaveModelo(e.modelo)
+      if (!k || !PRECOS.modelos[k]) continue
+      const x = porModelo.get(k) ?? porModelo.set(k, { k, msgs: 0, custo: 0 }).get(k)
+      x.msgs++; x.custo += valor(e)
+    }
+    const atual = [...porModelo.values()].sort((a, b) => b.custo - a.custo)[0]
+    if (!atual) continue
+    const alt = DEGRAU[nomeCurto(atual.k)]
+    if (!alt) continue
+    const saidaMedia = es.reduce((t, e) => t + e.o, 0) / es.length
+    const leve = LEVES.has(papel) || saidaMedia < 600
+    if (alt === 'haiku-5.5' && !leve) continue
+    // só os que rodaram no modelo atual entram na comparação
+    const base = es.filter(e => chaveModelo(e.modelo) === atual.k)
+    const custo = base.reduce((t, e) => t + valor(e), 0), custoAlt = base.reduce((t, e) => t + custoEm(e, alt), 0)
+    if (custo - custoAlt < 0.01) continue
+    out.push({ papel, atual: atual.k, alt, msgs: base.length, saidaMedia: Math.round(saidaMedia), custo, custoAlt, economia: custo - custoAlt, nivel: leve ? 'leve' : 'avaliar' })
+  }
+  return out.sort((a, b) => b.economia - a.economia)
+}
+
 // ---- Quem gastou: por agente, por tarefa e por sessão ----
 // Usa só números das conversas e o registro local (.gmk/agora/registro.jsonl).
 function atribuir(entradas, projeto, agora) {
@@ -124,9 +160,10 @@ function atribuir(entradas, projeto, agora) {
     const x = mapa.get(papel) ?? mapa.set(papel, { papel, tokens: 0, custo: 0, msgs: 0, chamadas: 0 }).get(papel)
     x.tokens += e.i + e.o + e.w5 + e.w1 + e.r; x.custo += c; x.msgs++
   }
-  const porSessao = new Map(), porPrefixo = new Map()
+  const porSessao = new Map(), porPrefixo = new Map(), doMes = new Map()
   for (const e of entradas) {
     const c = valor(e), papel = papelDe(e), d = new Date(e.t), dk = dia(d)
+    if (dk.slice(0, 7) === mes && papel !== 'claude' && papel !== 'sub') (doMes.get(papel) ?? doMes.set(papel, []).get(papel)).push(e)
     if (dk === hoje) soma(periodos.dia, papel, e, c)
     if (dia(segunda(d)) === sem) soma(periodos.semana, papel, e, c)
     if (dk.slice(0, 7) === mes) soma(periodos.mes, papel, e, c)
@@ -164,7 +201,7 @@ function atribuir(entradas, projeto, agora) {
 
   const sessoes = [...porSessao.values()].sort((a, b) => b.t - a.t).slice(0, 8).map(({ ctxT, ...s }) => s)
   const alertas = reg.filter(r => r.k === 'alerta').slice(-20).reverse()
-  return { agentes: { dia: lista(periodos.dia), semana: lista(periodos.semana), mes: lista(periodos.mes) }, tarefas: tarefas.slice(0, 15), sessoes, alertas, registro: reg.length > 0 }
+  return { sugestoes: sugerirModelos(doMes), agentes: { dia: lista(periodos.dia), semana: lista(periodos.semana), mes: lista(periodos.mes) }, tarefas: tarefas.slice(0, 15), sessoes, alertas, registro: reg.length > 0 }
 }
 
 export async function calcularUso({ projeto, escopo = 'projeto', agora = new Date() }) {

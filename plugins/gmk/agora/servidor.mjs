@@ -170,8 +170,20 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
     const saida = join(pasta, 'grafo.html')
     try {
       execFileSync(process.execPath, [script, 'interface', saida], { cwd: projeto, stdio: 'ignore', timeout: 10000 })
-      return readFileSync(saida)
+      // marca a página como aberta pela Ágora: libera os botões de aprovar lição (com o token desta execução)
+      return Buffer.from(readFileSync(saida, 'utf8').replace('/*AGORA*/null', () => JSON.stringify({ token })))
     } finally { rmSync(pasta, { recursive: true, force: true }) }
+  }
+
+  const scriptGrafo = () => {
+    const doProjeto = join(projeto, '.gmk', 'scripts', 'grafo.mjs')
+    return existsSync(doProjeto) ? doProjeto : join(aqui, '..', 'scripts', 'grafo.mjs')
+  }
+  const candidatas = () => {
+    try {
+      const txt = execFileSync(process.execPath, [scriptGrafo(), 'listar'], { cwd: projeto, encoding: 'utf8', timeout: 8000 })
+      return txt.split('\n').filter(l => /^\S+\s+candidata\s/.test(l)).length
+    } catch { return 0 }
   }
 
   const corpo = (req, res, aoTerminar) => {
@@ -220,6 +232,10 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
         return res.end(grafo())
       } catch { return res.writeHead(500).end() }
     }
+    if (req.method === 'GET' && rota === '/licoes.json') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+      return res.end(JSON.stringify({ candidatas: candidatas() }))
+    }
     if (req.method === 'GET' && rota === '/eventos') {
       res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' })
       res.write(': ok\n\n')
@@ -237,6 +253,18 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
       })
     }
     // Conversa e controle: só a própria página (Origin igual ao Host) e com o token desta execução.
+    // Aprovar ou aposentar uma lição do grafo: só a página, com o token desta execução.
+    if (req.method === 'POST' && rota === '/licao') {
+      const o = req.headers.origin
+      if (!json || req.headers['x-gmk-token'] !== token || (o && !hosts.map(h => 'http://' + h).includes(o))) return res.writeHead(403).end()
+      return corpo(req, res, ({ id, acao }) => {
+        if (typeof id !== 'string' || !/^licao-\d{1,6}$/.test(id) || !['aprovar', 'aposentar'].includes(acao)) return res.writeHead(400).end()
+        try {
+          execFileSync(process.execPath, [scriptGrafo(), acao, id], { cwd: projeto, stdio: 'ignore', timeout: 8000 })
+          res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true }))
+        } catch { res.writeHead(404).end() }
+      })
+    }
     if (req.method === 'POST' && (rota === '/conversar' || rota === '/parar')) {
       const o = req.headers.origin
       if (!json || req.headers['x-gmk-token'] !== token || (o && !hosts.map(h => 'http://' + h).includes(o))) return res.writeHead(403).end()

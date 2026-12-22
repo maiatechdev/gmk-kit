@@ -183,7 +183,8 @@ $('#to').innerHTML='<option value="todos">@todos</option>'+A.map(a=>`<option val
 $('#send').onclick=send;$('#stop').onclick=()=>fetch('/parar',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:'{}'}).catch(()=>{});
 $('#graph').onclick=()=>{$('#gframe').src='/grafo';$('#grafo').classList.add('open')};$('#cost').onclick=async()=>{$('#gastos').classList.add('open');const f=$('#cframe');f.removeAttribute('src');f.srcdoc='';let ok=false;try{ok=(await fetch('/gastos')).ok}catch{}
  if(ok){f.removeAttribute('srcdoc');f.src='/gastos?tema='+(light?'claro':'escuro')}else f.srcdoc='<body style="font:15px system-ui;padding:24px;color:#8f96b8;background:#0f1424">Esta tela precisa da versão nova do servidor da Ágora. Feche a Ágora (Ctrl+C no terminal) e rode o comando <b>agora</b> de novo; depois recarregue a página.</body>'};$('#closec').onclick=()=>{$('#gastos').classList.remove('open');$('#cframe').removeAttribute('src')};
-$('#closeg').onclick=()=>{$('#grafo').classList.remove('open');$('#gframe').removeAttribute('src')};const msg=$('#msg'),men=$('#men');let hl=0,opts=[];
+async function novasLicoes(){try{const r=await fetch('/licoes.json');if(!r.ok)return;const{candidatas:n}=await r.json();$('#graph').textContent=n?`Grafo de práticas · ${n} ${n===1?'nova':'novas'}`:'Grafo de práticas'}catch{}}
+$('#closeg').onclick=()=>{$('#grafo').classList.remove('open');$('#gframe').removeAttribute('src');novasLicoes()};const msg=$('#msg'),men=$('#men');let hl=0,opts=[];
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const grow=()=>{msg.style.height='auto';msg.style.height=Math.min(msg.scrollHeight,200)+'px'};
 const mstate=()=>{const p=msg.selectionStart,m=/(^|\s)@([\p{L}]*)$/u.exec(msg.value.slice(0,p));return m?{q:norm(m[2]),at:p-m[2].length-1,p}:null};
@@ -341,7 +342,7 @@ function ligar(){
   if(e.ev==='Stop'){done(open('claude',sid));rest1(by('claude'));note(by('claude'),'Respondeu',true)}
   if(e.ev==='SessionEnd'){cards.filter(c=>c.sid===sid&&c.col<4).forEach(c=>{c.col=4;rest1(by(c.who))});sessions.delete(sid);for(const x of waits.keys())if(x.startsWith(sid))waits.delete(x);rest1(by('claude'));note(by('claude'),'Sessão encerrada')}
   pending();pill.textContent='Ao vivo · '+sessions.size+(sessions.size===1?' sessão':' sessões')}
- pill.textContent='Conectando…';setTimeout(checaOrc,1500);
+ pill.textContent='Conectando…';setTimeout(checaOrc,1500);novasLicoes();
  const es=new EventSource('/eventos');
  es.onopen=()=>{pill.textContent='Ao vivo · '+sessions.size+' sessões';if(fresh){fresh=false;line('Sala','#8f96b8','Aguardando o Claude Code. Abra uma sessão nova na pasta observada.')}};
  es.onerror=()=>pill.textContent='Desconectado';

@@ -191,6 +191,14 @@ O painel **Gastos** mostra quem gastou: uma tabela por agente (Logos, o Claude p
 
 Com a Ágora aberta, ela avisa no escritório (faixa no topo, linha no chat e fala do agente) quando algo se repete sem avançar: o mesmo arquivo ou busca lido 4 vezes em 10 minutos, o mesmo comando rodado 4 vezes sem editar nada no meio, a mesma ferramenta falhando 3 vezes, ou uma conversa passando de 150 mil tokens de contexto (ajuste com `GMK_AGORA_CONTEXTO_MAX`). Cada aviso aparece uma vez por janela e fica listado no painel Gastos, em "Alertas de desperdício". O detector só olha o nome da ferramenta e o alvo que o hook já envia, não lê conversa e não gasta token.
 
+#### Sugestão de modelo
+
+O painel Gastos compara, para cada agente, o que ele gastou no mês com o que custaria o mesmo trabalho um degrau abaixo (de Opus para Sonnet, de Sonnet para Haiku), usando os mesmos tokens e a tabela de preços. Agentes de trabalho leve (Zenão, Aristóteles e Heráclito, ou respostas curtas) aparecem como sugestão direta; os de trabalho que costuma pedir mais raciocínio aparecem como "avaliar". A conta não mede qualidade, então teste numa tarefa antes. Para trocar, coloque `model: sonnet` (ou `opus`, `haiku`) no cabeçalho do arquivo do agente.
+
+#### Aprovar lições pela Ágora
+
+No grafo de práticas aberto pela Ágora, ao clicar numa lição candidata aparecem **Aprovar lição** e **Rejeitar** (e **Aposentar lição** nas aprovadas). O botão grava no próprio arquivo da lição, na pasta do projeto, e só vale para a página aberta pela Ágora desta execução. O botão "Grafo de práticas" mostra quantas lições novas esperam sua decisão. O comando `grafo.mjs aprovar` continua funcionando no terminal.
+
 ### O fluxo de uma tarefa
 
 1. Você pede no Claude Code, e a sessão principal chama o agente.

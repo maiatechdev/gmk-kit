@@ -14,7 +14,7 @@ table{width:100%;border-collapse:collapse;background:var(--card);border-radius:1
 .orc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}.ot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.ot b{font:700 14px Inter,system-ui,Segoe UI,sans-serif}.ot span{flex:1;color:var(--muted);font-size:12.5px;min-width:140px}.ot label{color:var(--muted);font-size:12.5px}.ot input{width:92px}
 .trilho{position:relative;height:10px;border-radius:99px;background:var(--line);overflow:visible}.trilho i{display:block;height:100%;border-radius:99px;background:#5fc4b8}.trilho i.a{background:#e0b15a}.trilho i.e{background:#cf7480}.trilho u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--muted);opacity:.55;text-decoration:none}
 .aviso{font-size:12.5px;margin-top:6px}.aviso.a{color:#b9852a}.aviso.e{color:#cf7480}:root:not(.light) .aviso.a{color:#e0b15a}
-.ag td+td{white-space:nowrap}.ag td[style*="text-align:left"]{white-space:normal}.ag td:first-child{overflow-wrap:anywhere}.ag th:nth-child(n+2){white-space:nowrap}
+.ag td+td{white-space:nowrap}.ag td[style*="text-align:left"]{white-space:normal}.ag td:first-child{overflow-wrap:anywhere}.nw td:first-child{white-space:nowrap}.ag th:nth-child(n+2){white-space:nowrap}
 .barra{display:inline-block;height:8px;border-radius:99px;background:#6aa9cf;vertical-align:middle}.ctx th:nth-child(2),.ctx td:nth-child(2){text-align:left}.ctx td:nth-child(2){color:var(--muted)}
 </style></head><body>
 <div class="bar"><h1>Gastos de tokens</h1><span class="sp"></span>
@@ -58,8 +58,13 @@ function quem(){
  const A=D.agentes[per],tot=A.reduce((t,a)=>t+a.custo,0),nome=per==='dia'?'hoje':per==='semana'?'esta semana':'este mês';
  let h=`<h2>Por agente · ${nome}</h2>`;
  if(!A.length)h+='<div class="vazio">Nenhum uso neste período.</div>';
- else h+=`<table class="ag"><tr><th>Agente</th><th>Chamadas</th><th>Mensagens</th><th>Tokens</th><th>Valor</th><th></th></tr>${A.map(a=>`<tr><td>${esc(nomeAg(a.papel))}</td><td>${a.papel==='claude'?'—':n(a.chamadas)}</td><td>${n(a.msgs)}</td><td>${tok(a.tokens)}</td><td>${usd(a.custo)}</td><td style="text-align:left;width:22%"><span class="barra" style="width:${Math.max(2,tot?a.custo/tot*100:0)}%" title="${tot?Math.round(a.custo/tot*100):0}% do valor"></span></td></tr>`).join('')}</table>`+
+ else h+=`<table class="ag nw"><tr><th>Agente</th><th>Chamadas</th><th>Mensagens</th><th>Tokens</th><th>Valor</th><th></th></tr>${A.map(a=>`<tr><td>${esc(nomeAg(a.papel))}</td><td>${a.papel==='claude'?'—':n(a.chamadas)}</td><td>${n(a.msgs)}</td><td>${tok(a.tokens)}</td><td>${usd(a.custo)}</td><td style="text-align:left;width:22%"><span class="barra" style="width:${Math.max(2,tot?a.custo/tot*100:0)}%" title="${tot?Math.round(a.custo/tot*100):0}% do valor"></span></td></tr>`).join('')}</table>`+
   `<p class="nota">O Logos é o Claude principal. Cada agente é o subagente que ele chamou; a Ágora liga a conversa do subagente ao nome dele pelo registro das chamadas. "Subagente (não identificado)" são mensagens de subagentes que rodaram antes da Ágora estar aberta.</p>`;
+ const SG=D.sugestoes||[];
+ h+='<h2>Sugestão de modelo · este mês</h2>';
+ if(!SG.length)h+='<div class="vazio">Nada a sugerir por enquanto. Aparece quando um agente leve estiver rodando num modelo caro.</div>';
+ else h+=`<table class="ag nw"><tr><th>Agente</th><th>Hoje</th><th>Sugestão</th><th>Gasto no mês</th><th>Com a sugestão</th><th>Economia</th></tr>${SG.map(g=>`<tr><td>${esc(nomeAg(g.papel))}</td><td>${esc(g.atual)}</td><td>${esc(g.alt)}${g.nivel==='leve'?'':' · avaliar'}</td><td>${usd(g.custo)}</td><td>${usd(g.custoAlt)}</td><td style="color:#3f9d78;font-weight:600">${usd(g.economia)}</td></tr>`).join('')}</table>`+
+  `<p class="nota"><b>Como ler.</b> Compara os mesmos tokens do mês no preço do modelo um degrau abaixo. Não mede qualidade: "avaliar" é trabalho que costuma pedir mais raciocínio, teste numa tarefa antes. Para trocar, coloque <b>model: sonnet</b> (ou opus, haiku) no cabeçalho do arquivo do agente; sem isso, ele usa o mesmo modelo da sessão.</p>`;
  h+='<h2>Tarefas mais caras · 30 dias</h2>';
  if(!D.tarefas.length)h+='<div class="vazio">Ainda sem tarefas registradas. Com a Ágora aberta, cada pedido seu vira uma tarefa e aparece aqui com o custo.</div>';
  else h+=`<table class="ag"><tr><th>Pedido</th><th>Quando</th><th>Duração</th><th>Quem trabalhou</th><th>Valor</th></tr>${D.tarefas.map(t=>`<tr><td title="${esc(t.label)}">${esc(t.label)}</td><td>${quando(t.t)}</td><td>${dur(t.duracao)}</td><td style="text-align:left">${t.por.map(x=>esc(nomeAg(x.papel))+' '+usd(x.custo)).join(' · ')}</td><td>${usd(t.custo)}</td></tr>`).join('')}</table>`+

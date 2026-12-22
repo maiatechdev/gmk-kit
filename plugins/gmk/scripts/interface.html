@@ -30,6 +30,7 @@ canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none}
 #info strong{display:block;font:700 18px/1.3 Inter,system-ui,Segoe UI,sans-serif;margin-bottom:4px}
 .item{display:block;background:none;border:0;padding:1px 0;text-align:left;color:#1f6f66;text-decoration:underline}
 code{display:block;margin:10px 0 8px;padding:8px;background:#1b2138;color:#f4efe6;font-size:12px;border-radius:4px}
+.aviso{margin-top:8px;font-size:12.5px;opacity:.85}#info button.acao{margin:8px 6px 0 0}
 .acao{background:#e0b15a;border:0;border-radius:30px;padding:6px 14px;color:#1b2138}
 .fechar{float:right;background:none;border:0;font-size:20px;line-height:1}
 @media(max-width:760px){body{flex-direction:column-reverse}nav{width:100%;height:34vh;border-right:0;border-top:1px solid #e0b15a55}}
@@ -44,6 +45,8 @@ code{display:block;margin:10px 0 8px;padding:8px;background:#1b2138;color:#f4efe
 </div>
 <script>
 const DADOS = /*DADOS*/null
+// Preenchido só quando a página é aberta pela Ágora (traz o token que autoriza aprovar lições).
+const AGORA = /*AGORA*/null
 const TIME = { analista: ['Sócrates', '#e8d9a8'], pm: ['Platão', '#e0b15a'], po: ['Aristóteles', '#d98e5f'], sm: ['Zenão', '#cf7480'], arquiteto: ['Pitágoras', '#b181aa'], dados: ['Kepler', '#8d92cc'], ux: ['Epicuro', '#6aa9cf'], dev: ['Arquimedes', '#5fc4b8'], qa: ['Galileu', '#86c795'], devops: ['Heráclito', '#bcc77c'] }
 const tela = document.querySelector('canvas'), ctx = tela.getContext('2d')
 const nos = DADOS.nos.map(n => ({ ...n, vx: 0, vy: 0 }))
@@ -181,7 +184,24 @@ function selecionar(n) {
   for (const v of [...vizinhos.get(n)].slice(0, 30)) {
     const b = el('button', v.rotulo, 'item'); b.onclick = () => selecionar(v); info.append(b)
   }
-  if (n.grupo === 'candidata') {
+  if (AGORA && (n.grupo === 'candidata' || n.grupo === 'aprovada')) {
+    const acoes = n.grupo === 'candidata' ? [['aprovar', 'Aprovar lição'], ['aposentar', 'Rejeitar']] : [['aposentar', 'Aposentar lição']]
+    const msg = el('div', '', 'aviso')
+    for (const [acao, rotulo] of acoes) {
+      const b = el('button', rotulo, 'acao')
+      b.onclick = async () => {
+        for (const x of info.querySelectorAll('button.acao')) x.disabled = true
+        try {
+          const r = await fetch('/licao', { method: 'POST', headers: { 'content-type': 'application/json', 'x-gmk-token': AGORA.token }, body: JSON.stringify({ id: n.id, acao }) })
+          if (!r.ok) throw 0
+          msg.textContent = acao === 'aprovar' ? 'Aprovada. Os agentes já recebem esta lição.' : 'Feito. Atualizando o grafo…'
+          setTimeout(() => location.reload(), 900)
+        } catch { msg.textContent = 'Não consegui gravar. Use o comando: ' + DADOS.script + ' ' + acao + ' ' + n.id; for (const x of info.querySelectorAll('button.acao')) x.disabled = false }
+      }
+      info.append(b)
+    }
+    info.append(msg)
+  } else if (n.grupo === 'candidata') {
     const comando = `${DADOS.script} aprovar ${n.id}`
     const botao = el('button', 'Copiar comando para aprovar', 'acao')
     botao.onclick = () => navigator.clipboard.writeText(comando).then(() => botao.textContent = 'Copiado', () => botao.textContent = 'Copie o comando acima')
