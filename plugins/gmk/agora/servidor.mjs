@@ -163,6 +163,10 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
       return res.end(readFileSync(join(aqui, 'agora.html'), 'utf8').replace('/*TOKEN*/', () => token))
     }
+    if (req.method === 'GET' && rota === '/inter.woff2') {
+      res.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'public, max-age=604800' })
+      return res.end(readFileSync(join(aqui, 'inter.woff2')))
+    }
     if (req.method === 'GET' && rota === '/gastos') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
       return res.end(readFileSync(join(aqui, 'gastos.html')))
