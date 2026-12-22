@@ -1,6 +1,7 @@
 import * as T from 'three';
 const $=s=>document.querySelector(s);
 // Servido pela Ágora local: modo ao vivo. Aberto como arquivo: demonstração simulada.
+const REPLAY=new URLSearchParams(location.search).get('replay')||'';
 const LIVE=location.protocol.startsWith('http')&&!location.search.includes('demo');
 // Modo econômico (padrão): menos quadros e resolução um pouco menor. Desenha a 30/s com atividade e 4/s parado.
 let eco=true;try{eco=localStorage.getItem('agora-eco')!=='nao'}catch{}
@@ -184,6 +185,10 @@ $('#send').onclick=send;$('#stop').onclick=()=>fetch('/parar',{method:'POST',hea
 $('#graph').onclick=()=>{$('#gframe').src='/grafo';$('#grafo').classList.add('open')};$('#cost').onclick=async()=>{$('#gastos').classList.add('open');const f=$('#cframe');f.removeAttribute('src');f.srcdoc='';let ok=false;try{ok=(await fetch('/gastos')).ok}catch{}
  if(ok){f.removeAttribute('srcdoc');f.src='/gastos?tema='+(light?'claro':'escuro')}else f.srcdoc='<body style="font:15px system-ui;padding:24px;color:#8f96b8;background:#0f1424">Esta tela precisa da versão nova do servidor da Ágora. Feche a Ágora (Ctrl+C no terminal) e rode o comando <b>agora</b> de novo; depois recarregue a página.</body>'};$('#closec').onclick=()=>{$('#gastos').classList.remove('open');$('#cframe').removeAttribute('src')};
 async function novasLicoes(){try{const r=await fetch('/licoes.json');if(!r.ok)return;const{candidatas:n}=await r.json();$('#graph').textContent=n?`Grafo de práticas · ${n} ${n===1?'nova':'novas'}`:'Grafo de práticas'}catch{}}
+$('#rep').onclick=async()=>{$('#replays').classList.add('open');const L=$('#rlist');L.textContent='Carregando…';let S=[];try{S=await (await fetch('/sessoes.json')).json()}catch{}
+ const q=t=>new Date(t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+ L.innerHTML=S.length?S.map(x=>`<a href="/?replay=${encodeURIComponent(x.sessao)}" target="_blank" rel="noopener"><b>${esc(x.pedido||'(sessão sem pedido registrado)')}</b><small>${q(x.t0)} · ${Math.max(1,Math.round((x.t1-x.t0)/6e4))} min · ${x.eventos} eventos${x.agentes.length?' · '+x.agentes.map(i=>esc(by(i)?.n||i)).join(', '):''}</small></a>`).join(''):'<p>Ainda não há sessões guardadas. Com a Ágora aberta, cada sessão do Claude Code fica gravada aqui para você rever depois.</p>'};
+$('#closer').onclick=()=>$('#replays').classList.remove('open');
 $('#closeg').onclick=()=>{$('#grafo').classList.remove('open');$('#gframe').removeAttribute('src');novasLicoes()};const msg=$('#msg'),men=$('#men');let hl=0,opts=[];
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const grow=()=>{msg.style.height='auto';msg.style.height=Math.min(msg.scrollHeight,200)+'px'};
@@ -293,7 +298,7 @@ async function checaOrc(){
   vistos[k]=b.k+'|'+nv;if(!pior||nv>pior.nv)pior={nv,nome,gasto:b.total,lim}}
  try{localStorage.setItem('agora-alertas',JSON.stringify(vistos))}catch{}
  if(pior)avisa(pior)}
-let orcT=0;const checaSoon=()=>{if(!lerOrc())return;clearTimeout(orcT);orcT=setTimeout(checaOrc,3000)};
+let orcT=0;const checaSoon=()=>{if(REPLAY||!lerOrc())return;clearTimeout(orcT);orcT=setTimeout(checaOrc,3000)};
 addEventListener('storage',e=>{if(e.key==='agora-orc')checaOrc()});
 $('#altx').onclick=()=>{$('#alerta').className=''};$('#altver').onclick=()=>$('#cost').click();
 
@@ -309,12 +314,25 @@ function ligar(){
  const goTo=(a,place)=>{if(a.id==='claude'){if(a.place==='desk')return;a.place='desk';const p=a.g.position;if(Math.hypot(p.x-DESK[10][0],p.z-DESK[10][1])<.4){a.sit=true;a.face=0;return}return go(a,...DESK[10],null,true,0)}if(a.place===place)return;a.place=place;
   if(place==='porto')go(a,12.5,7.5);else if(place==='lib')go(a,-2.2+(a.i%6)*1.3,9.6,null,false,0);else if(place==='court')go(a,12.4+(a.i%3)*1.4,-6.8);else go(a,...DESK[a.i],null,true)};
  const work=a=>a.work=1e9;
- const pending=()=>{const w=[...waits.values()].pop();$('#ok').style.display=w?'block':'none';if(w)$('#oktext').textContent=w};
+ // Permissões pedidas à Ágora (modo --aprovar): botões reais, resposta pelo servidor com o token.
+ const perms=new Map();let permT=0;
+ const resp=d=>{const p=[...perms.values()][0];if(!p)return;perms.delete(p.id);fetch('/decidir',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:JSON.stringify({id:p.id,decisao:d})}).catch(()=>{});
+  line('Sala',d==='allow'?'#7bc6a0':d==='deny'?'#cf7480':'#8f96b8',d==='allow'?'Você aprovou: '+p.txt:d==='deny'?'Você negou: '+p.txt:'Decisão no terminal: '+p.txt);pending()};
+ $('#yes').onclick=()=>resp('allow');$('#no').onclick=()=>resp('deny');$('#term').onclick=()=>resp('terminal');
+ const pending=()=>{clearInterval(permT);const p=[...perms.values()].filter(x=>x.ate>Date.now())[0];const ok=$('#ok');
+  if(p){ok.className='perm';ok.style.display='block';$('#oktext').textContent=p.nome+' pede permissão para usar '+p.ferramenta+(perms.size>1?' ('+perms.size+' pedidos na fila)':'');$('#okcode').textContent=p.detalhe;
+   $('#yes').disabled=p.truncado;$('#term').style.display='inline-block';
+   const t=()=>{const s=Math.max(0,Math.ceil((p.ate-Date.now())/1000));$('#okinfo').textContent=(p.truncado?'Comando longo demais para conferir aqui: decida no terminal. ':'')+'Sem resposta em '+s+' s, o terminal pergunta como sempre. Edições de arquivo sempre ficam no terminal.';if(!s){perms.delete(p.id);pending()}};t();permT=setInterval(t,1000);return}
+  ok.className='';$('#term').style.display='';const w=[...waits.values()].pop();ok.style.display=w?'block':'none';if(w)$('#oktext').textContent=w;$('#okcode').textContent=''};
  const act=$('#act'),note=(a,t,bubble)=>{if(bubble)say(a,t,false);const d=document.createElement('div');d.innerHTML=`<b>${esc(a.n)}</b> ${esc(t)}`;act.appendChild(d);while(act.children.length>300)act.firstChild.remove();act.scrollTop=1e9};
  function on(e){
   wake();
   if(e.inicio!==boot){boot=e.inicio;last=0}if(e.n<=last)return;last=e.n;
   if(e.ev==='Alerta'){avisaDesp(e);return}
+  if(e.ev==='Permissao'){
+   if(e.estado==='pendente'){if(e.ate>Date.now()){const a=by(e.agente)||by('claude');perms.set(e.id,{...e,nome:a.n,txt:e.ferramenta+' '+e.detalhe.slice(0,60)});wake();a.status='aguardando você';note(a,'Pede sua permissão na Ágora',true)}}
+   else perms.delete(e.id);
+   pending();return}
   if(e.ev==='Chat'){const c=by('claude');
    const ag=by(e.agente)||c;
    if(e.de==='estado'){$('#send').disabled=e.ocupado;$('#stop').style.display=e.ocupado?'inline-block':'none';ag.status=e.ocupado?'pensando':'livre'}
@@ -342,7 +360,30 @@ function ligar(){
   if(e.ev==='Stop'){done(open('claude',sid));rest1(by('claude'));note(by('claude'),'Respondeu',true)}
   if(e.ev==='SessionEnd'){cards.filter(c=>c.sid===sid&&c.col<4).forEach(c=>{c.col=4;rest1(by(c.who))});sessions.delete(sid);for(const x of waits.keys())if(x.startsWith(sid))waits.delete(x);rest1(by('claude'));note(by('claude'),'Sessão encerrada')}
   pending();pill.textContent='Ao vivo · '+sessions.size+(sessions.size===1?' sessão':' sessões')}
+ if(REPLAY)return replay();
  pill.textContent='Conectando…';setTimeout(checaOrc,1500);novasLicoes();
+
+ // Replay: refaz uma sessão guardada com os mesmos eventos, mais rápido. A conversa do chat não é guardada.
+ async function replay(){
+  const q=new URLSearchParams(location.search);document.body.classList.add('replay');
+  $('#msg').disabled=true;$('#send').disabled=true;$('#msg').placeholder='Replay: sem conversa';
+  let ev=[];try{ev=await (await fetch('/replay.json?sessao='+encodeURIComponent(REPLAY))).json()}catch{}
+  pill.textContent='Replay · '+REPLAY;
+  if(!ev.length){line('Sala','#cf7480','Não há eventos guardados para esta sessão.');return}
+  let i=0,speed=[1,4,16].includes(+q.get('v'))?+q.get('v'):4,play=!q.get('pausa'),T=0;
+  const bar=$('#rpr');bar.max=ev.length;
+  const hora=t=>new Date(t).toLocaleTimeString('pt-BR');
+  const ui=()=>{bar.value=i;$('#rpt').textContent=i+' de '+ev.length+(i&&i<=ev.length?' · '+hora(ev[i-1].hora):'');$('#rpp').textContent=play&&i<ev.length?'Pausar':i>=ev.length?'Fim':'Continuar';
+   for(const b of document.querySelectorAll('#rp .v'))b.classList.toggle('on',+b.dataset.v===speed)};
+  const um=()=>{const e=ev[i++];on({...e,n:i,inicio:1,hora:e.ev==='Alerta'?Date.now():e.hora});pill.textContent='Replay · '+REPLAY};
+  const passo=()=>{clearTimeout(T);if(!play||i>=ev.length){ui();return}
+   um();ui();if(i<ev.length)T=setTimeout(passo,Math.max(30,Math.min(ev[i].hora-ev[i-1].hora,1500)/speed))};
+  // ir direto a um ponto: recarrega e aplica os eventos até lá sem esperar
+  const ate=Math.min(+q.get('ate')||0,ev.length);for(let k=0;k<ate;k++)um();
+  $('#rpp').onclick=()=>{if(i>=ev.length){q.set('ate','0');q.delete('pausa');location.search=q.toString();return}play=!play;passo()};
+  for(const b of document.querySelectorAll('#rp .v'))b.onclick=()=>{speed=+b.dataset.v;ui()};
+  bar.onchange=()=>{q.set('ate',bar.value);q.set('pausa','1');q.set('v',speed);location.search=q.toString()};
+  ui();passo()}
  const es=new EventSource('/eventos');
  es.onopen=()=>{pill.textContent='Ao vivo · '+sessions.size+' sessões';if(fresh){fresh=false;line('Sala','#8f96b8','Aguardando o Claude Code. Abra uma sessão nova na pasta observada.')}};
  es.onerror=()=>pill.textContent='Desconectado';

@@ -199,6 +199,14 @@ O painel Gastos compara, para cada agente, o que ele gastou no mês com o que cu
 
 No grafo de práticas aberto pela Ágora, ao clicar numa lição candidata aparecem **Aprovar lição** e **Rejeitar** (e **Aposentar lição** nas aprovadas). O botão grava no próprio arquivo da lição, na pasta do projeto, e só vale para a página aberta pela Ágora desta execução. O botão "Grafo de práticas" mostra quantas lições novas esperam sua decisão. O comando `grafo.mjs aprovar` continua funcionando no terminal.
 
+#### Aprovar permissões pela tela (opcional)
+
+Com `gmk-kit agora --aprovar`, os pedidos de permissão de **Bash, leitura e busca** aparecem na Ágora com o comando completo e os botões **Aprovar**, **Negar** e **Decidir no terminal**. Quem decide é só o seu clique: não existe "sempre permitir" nem aprovação automática. Sem resposta em 60 segundos (`GMK_AGORA_ESPERA` muda o prazo), com a Ágora fechada ou com qualquer erro, o terminal pergunta como sempre. Comandos longos demais para conferir (mais de 600 caracteres) só podem ser negados ou decididos no terminal, e edições de arquivo sempre ficam no terminal, onde você vê a mudança. O hook que espera sua resposta só é instalado nesse modo e some quando você abre a Ágora sem a opção. Enquanto espera, o pedido ainda não aparece no terminal.
+
+#### Replay de sessões
+
+O botão **Replay** lista as sessões guardadas e abre uma delas em outra aba, refazendo os mesmos eventos no escritório, com pausar, 1×, 4× e 16× e uma barra para pular para qualquer ponto. Os eventos ficam em `.gmk/agora/eventos.jsonl` (resumos já mascarados do que o Claude Code fez, até 20 mil), só no seu computador e fora do git. A conversa do chat da Ágora não é guardada.
+
 ### O fluxo de uma tarefa
 
 1. Você pede no Claude Code, e a sessão principal chama o agente.

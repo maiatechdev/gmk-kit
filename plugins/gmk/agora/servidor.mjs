@@ -6,7 +6,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os'
 import { calcularUso, medirContexto } from './gastos.mjs'
 import { Detector, checarContexto } from './desperdicio.mjs'
-import { abrirRegistro } from './registro.mjs'
+import { abrirRegistro, lerEventos, listarSessoes } from './registro.mjs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,13 +16,13 @@ const EVENTOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse'
 const TOOL = ['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest']
 
 // Liga ou desliga os hooks em .claude/settings.local.json, sem tocar nos hooks que já existem.
-export function configurar(projeto, porta, ligar) {
+export function configurar(projeto, porta, ligar, { aprovar = false, espera = 60 } = {}) {
   const arquivo = join(projeto, '.claude', 'settings.local.json')
   if (!ligar && !existsSync(arquivo)) return arquivo
   // JSON inválido gera erro aqui, antes de qualquer escrita.
   const cfg = existsSync(arquivo) ? JSON.parse(readFileSync(arquivo, 'utf8')) : {}
   const hooks = (cfg.hooks ??= {})
-  const nosso = h => h.args?.[0]?.endsWith('/.gmk/agora/gancho.mjs')
+  const nosso = h => /\/\.gmk\/agora\/(gancho|decisor)\.mjs$/.test(h.args?.[0] ?? '')
   for (const evento of EVENTOS) {
     const resto = (hooks[evento] ?? [])
       .map(g => ({ ...g, hooks: (g.hooks ?? []).filter(h => !nosso(h)) }))
@@ -31,11 +31,17 @@ export function configurar(projeto, porta, ligar) {
       ...(TOOL.includes(evento) && { matcher: '*' }),
       hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PROJECT_DIR}/.gmk/agora/gancho.mjs', String(porta)], async: true, timeout: 5 }]
     })
+    // Opcional: hook que espera o seu clique na Ágora. Se não houver resposta, o terminal pergunta como sempre.
+    if (ligar && aprovar && evento === 'PermissionRequest') resto.push({
+      matcher: '*',
+      hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PROJECT_DIR}/.gmk/agora/decisor.mjs', String(porta), String(espera)], timeout: espera + 10 }]
+    })
     if (resto.length) hooks[evento] = resto
     else delete hooks[evento]
   }
   if (!Object.keys(hooks).length) delete cfg.hooks
   if (ligar) cpSync(join(aqui, 'gancho.mjs'), join(projeto, '.gmk', 'agora', 'gancho.mjs'), { recursive: true })
+  if (ligar && aprovar) cpSync(join(aqui, 'decisor.mjs'), join(projeto, '.gmk', 'agora', 'decisor.mjs'), { recursive: true })
   mkdirSync(dirname(arquivo), { recursive: true })
   writeFileSync(arquivo, JSON.stringify(cfg, null, 2) + '\n')
   return arquivo
@@ -54,7 +60,7 @@ function ficha(id) {
   return { nome, corpo }
 }
 
-export function servir(porta, { projeto = process.cwd(), editar = false } = {}) {
+export function servir(porta, { projeto = process.cwd(), editar = false, aprovar = false } = {}) {
   const historico = []
   const ouvintes = new Set()
   const inicio = Date.now()
@@ -65,6 +71,8 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
   let agenteChat = 'claude'
   let fim = 0
   const sessoesChat = new Set()
+  const espera = Number(process.env.GMK_AGORA_ESPERA) || 60
+  const pedidos = new Map() // id -> { res, timer }: permissões esperando o seu clique
   const registro = abrirRegistro(projeto)
   const detector = new Detector()
   const vistasCtx = new Map()
@@ -73,7 +81,9 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
   const limiteCtx = Number(process.env.GMK_AGORA_CONTEXTO_MAX) || 150000
 
   const emitir = evento => {
-    const linha = `data: ${JSON.stringify({ ...evento, n: ++n, inicio, hora: Date.now() })}\n\n`
+    const hora = Date.now()
+    if (evento.ev !== 'Chat' && evento.ev !== 'Permissao') registro.evento({ ...evento, hora })
+    const linha = `data: ${JSON.stringify({ ...evento, n: ++n, inicio, hora })}\n\n`
     historico.push(linha)
     if (historico.length > 500) historico.shift()
     for (const o of ouvintes) o.write(linha)
@@ -232,6 +242,16 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
         return res.end(grafo())
       } catch { return res.writeHead(500).end() }
     }
+    if (req.method === 'GET' && rota === '/sessoes.json') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+      return res.end(JSON.stringify(listarSessoes(projeto)))
+    }
+    if (req.method === 'GET' && rota === '/replay.json') {
+      const q = new URL(req.url, 'http://x').searchParams.get('sessao') ?? ''
+      if (!/^[\w-]{1,16}$/.test(q)) return res.writeHead(400).end()
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+      return res.end(JSON.stringify(lerEventos(projeto).filter(e => e.sessao === q).sort((a, b) => a.hora - b.hora).slice(0, 5000)))
+    }
     if (req.method === 'GET' && rota === '/licoes.json') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
       return res.end(JSON.stringify({ candidatas: candidatas() }))
@@ -253,6 +273,38 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
       })
     }
     // Conversa e controle: só a própria página (Origin igual ao Host) e com o token desta execução.
+    // Permissão pedida pelo hook decisor (só local, sem Origin). Só pergunta; quem decide é o clique da página.
+    if (req.method === 'POST' && rota === '/permissao') {
+      if (req.headers.origin || !json) return res.writeHead(403).end()
+      return corpo(req, res, p => {
+        const sem = () => res.writeHead(200, { 'content-type': 'application/json' }).end('{"decisao":"terminal"}')
+        if (!aprovar || !ouvintes.size || typeof p?.detalhe !== 'string' || typeof p.ferramenta !== 'string') return sem()
+        const id = randomBytes(6).toString('hex')
+        const fim = (decisao, estado) => {
+          const x = pedidos.get(id)
+          if (!x) return
+          pedidos.delete(id); clearTimeout(x.timer)
+          try { x.res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ decisao })) } catch { /* hook já saiu */ }
+          emitir({ ev: 'Permissao', estado, id, decisao })
+        }
+        pedidos.set(id, { res, fim, truncado: !!p.truncado, timer: setTimeout(() => fim('terminal', 'expirou'), espera * 1000) })
+        res.on('close', () => { if (pedidos.has(id)) { clearTimeout(pedidos.get(id).timer); pedidos.delete(id); emitir({ ev: 'Permissao', estado: 'encerrada', id }) } })
+        emitir({ ev: 'Permissao', estado: 'pendente', id, sessao: String(p.sessao ?? '').slice(0, 8), agente: PAPEIS.includes(p.agente) ? p.agente : 'claude',
+          ferramenta: String(p.ferramenta).slice(0, 40), detalhe: p.detalhe.slice(0, 600), truncado: !!p.truncado, ate: Date.now() + espera * 1000 })
+      })
+    }
+    // Sua resposta, vinda da página: só com o token desta execução.
+    if (req.method === 'POST' && rota === '/decidir') {
+      const o = req.headers.origin
+      if (!json || req.headers['x-gmk-token'] !== token || (o && !hosts.map(h => 'http://' + h).includes(o))) return res.writeHead(403).end()
+      return corpo(req, res, ({ id, decisao }) => {
+        const x = pedidos.get(id)
+        if (!x || !['allow', 'deny', 'terminal'].includes(decisao)) return res.writeHead(404).end()
+        // pedido cortado não pode ser aprovado sem ver o resto: fica para o terminal
+        if (decisao === 'allow' && x.truncado) return res.writeHead(400).end()
+        x.fim(decisao, 'respondida'); res.writeHead(204).end()
+      })
+    }
     // Aprovar ou aposentar uma lição do grafo: só a página, com o token desta execução.
     if (req.method === 'POST' && rota === '/licao') {
       const o = req.headers.origin
@@ -295,18 +347,19 @@ export function agora(args) {
     console.log('Ágora desligada: hooks removidos de ' + configurar(projeto, porta, false))
     return
   }
-  const servidor = servir(porta, { projeto, editar: args.includes('--editar') })
+  const aprovar = args.includes('--aprovar')
+  const servidor = servir(porta, { projeto, editar: args.includes('--editar'), aprovar })
   servidor.on('error', e => {
     console.error(e.code === 'EADDRINUSE' ? `A porta ${porta} está ocupada. A Ágora já está aberta? Outra porta: GMK_AGORA_PORT.` : e.message)
     process.exit(1)
   })
   servidor.on('listening', () => {
-    try { configurar(projeto, porta, true) }
+    try { configurar(projeto, porta, true, { aprovar, espera: Number(process.env.GMK_AGORA_ESPERA) || 60 }) }
     catch (e) { console.error('Não alterei .claude/settings.local.json: ' + e.message); process.exit(1) }
     console.log(`Ágora em http://127.0.0.1:${porta}
 Observando: ${projeto}
 Abra uma sessão nova do Claude Code nessa pasta.
-Converse com o Claude e abra o grafo de práticas pela própria Ágora.${args.includes('--editar') ? '\nModo --editar: o Claude da Ágora pode editar arquivos sem perguntar.' : ''}
+Converse com o Claude e abra o grafo de práticas pela própria Ágora.${aprovar ? '\nModo --aprovar: pedidos de permissão (Bash, leitura e busca) aparecem na Ágora; sem resposta em ' + (Number(process.env.GMK_AGORA_ESPERA) || 60) + ' s, o terminal pergunta como sempre.' : ''}${args.includes('--editar') ? '\nModo --editar: o Claude da Ágora pode editar arquivos sem perguntar.' : ''}
 Ctrl+C fecha a Ágora. Para remover os hooks: gmk-kit agora --desligar`)
   })
 }
