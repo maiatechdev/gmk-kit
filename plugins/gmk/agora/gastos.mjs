@@ -150,3 +150,75 @@ export async function calcularUso({ projeto, escopo = 'projeto', agora = new Dat
     dias: serie(dias, 30, 'dia'), semanas: serie(semanas, 12, 'semana'), meses: serie(meses, 12, 'mes'),
   }
 }
+
+// ---- Contexto do kit: quanto cada peça pesa quando entra na conversa ----
+// Só conta tamanho de arquivos do kit (1 token ≈ 4 caracteres). Não lê conversas.
+const tokens = s => Math.ceil(s.length / 4)
+
+function lerMd(arq) {
+  const t = readFileSync(arq, 'utf8').replace(/\r\n/g, '\n')
+  const m = /^---\n([\s\S]*?)\n---\n?([\s\S]*)$/.exec(t)
+  if (!m) return { meta: {}, corpo: t.trim() }
+  const meta = {}
+  for (const l of m[1].split('\n')) { const i = l.indexOf(':'); if (i > 0) meta[l.slice(0, i).trim()] = l.slice(i + 1).trim() }
+  return { meta, corpo: m[2].trim() }
+}
+const semAspas = v => {
+  v = v ?? ''
+  if (v.startsWith('"')) { try { return JSON.parse(v) } catch { /* usa como está */ } }
+  return v
+}
+
+function itemDe(arq, tipo, base) {
+  const { meta, corpo } = lerMd(arq)
+  const nome = semAspas(meta.name) || base
+  const desc = semAspas(meta.description)
+  const persona = tipo === 'agente' ? /^([^(]+?)\s*\(/.exec(desc)?.[1]?.trim() : null
+  return {
+    tipo, nome,
+    rotulo: persona ? `${persona} · ${base.replace(/^gmk-/, '')}` : nome,
+    // sempre: nome e descrição, que o Claude Code lista a cada sessão. demanda: o corpo, só quando a peça é chamada.
+    sempre: tokens(nome + ' ' + desc),
+    demanda: tokens(corpo),
+  }
+}
+
+export function medirContexto(projeto) {
+  const pacote = join(aqui, '..')
+  const skillsProjeto = join(projeto, '.agents', 'skills')
+  const itens = []
+  let origem = 'pacote'
+  const instaladoNoProjeto = existsSync(skillsProjeto) && readdirSync(skillsProjeto).some(n => n.startsWith('gmk-'))
+  if (instaladoNoProjeto) {
+    origem = 'projeto'
+    // só as peças que o kit instala; skills de outras origens na mesma pasta não entram na conta
+    const doKit = new Set(existsSync(join(pacote, 'skills')) ? readdirSync(join(pacote, 'skills')) : [])
+    for (const d of readdirSync(skillsProjeto, { withFileTypes: true })) {
+      const arq = join(skillsProjeto, d.name, 'SKILL.md')
+      if (d.isDirectory() && existsSync(arq) && (d.name.startsWith('gmk-') || doKit.has(d.name))) itens.push(itemDe(arq, d.name.startsWith('gmk-') ? 'agente' : 'skill', d.name))
+    }
+  } else {
+    const ag = join(pacote, 'agents'), sk = join(pacote, 'skills')
+    if (existsSync(ag)) for (const f of readdirSync(ag).filter(f => f.endsWith('.md')).sort()) itens.push(itemDe(join(ag, f), 'agente', f.slice(0, -3)))
+    if (existsSync(sk)) for (const d of readdirSync(sk, { withFileTypes: true })) {
+      const arq = join(sk, d.name, 'SKILL.md')
+      if (d.isDirectory() && existsSync(arq)) itens.push(itemDe(arq, 'skill', d.name))
+    }
+  }
+
+  // Lições: o grafo só devolve as do papel; a base é "tudo aprovado colado na conversa".
+  const dirK = existsSync(join(projeto, '.gmk', 'knowledge')) ? join(projeto, '.gmk', 'knowledge') : join(pacote, 'knowledge')
+  const aprovadas = existsSync(dirK)
+    ? readdirSync(dirK).filter(f => f.endsWith('.md')).sort().map(f => lerMd(join(dirK, f))).filter(x => x.meta.status === 'aprovada')
+    : []
+  const base = tokens(aprovadas.map(x => `[${x.meta.id}] ${x.corpo}`).join('\n\n'))
+  let consultas = 0, soma = 0
+  const uso = join(projeto, '.gmk', 'uso.jsonl')
+  if (existsSync(uso)) for (const l of readFileSync(uso, 'utf8').split('\n')) {
+    try { const o = JSON.parse(l); if (Number.isFinite(o.devolvidos)) { consultas++; soma += o.devolvidos } } catch { /* linha inválida */ }
+  }
+  return {
+    origem, aproximacao: '1 token ≈ 4 caracteres', itens,
+    licoes: { aprovadas: aprovadas.length, tokens: base, consultas, porConsulta: consultas ? Math.round(soma / consultas) : null },
+  }
+}

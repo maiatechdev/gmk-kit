@@ -4,7 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { calcularUso } from './gastos.mjs'
+import { calcularUso, medirContexto } from './gastos.mjs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -176,6 +176,12 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
       return calcularUso({ projeto, escopo }).then(
         d => { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(d)) },
         () => res.writeHead(500).end())
+    }
+    if (req.method === 'GET' && rota === '/contexto.json') {
+      try {
+        res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+        return res.end(JSON.stringify(medirContexto(projeto)))
+      } catch { return res.writeHead(500).end() }
     }
     if (req.method === 'GET' && rota === '/grafo') {
       try {

@@ -2,7 +2,10 @@ import * as T from 'three';
 const $=s=>document.querySelector(s);
 // Servido pela Ágora local: modo ao vivo. Aberto como arquivo: demonstração simulada.
 const LIVE=location.protocol.startsWith('http')&&!location.search.includes('demo');
-const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,1.5));$('#view').appendChild(R.domElement);
+// Modo econômico (padrão): menos quadros e resolução um pouco menor. Desenha a 30/s com atividade e 4/s parado.
+let eco=true;try{eco=localStorage.getItem('agora-eco')!=='nao'}catch{}
+let raf=0,timer=0,lastR=0,quietN=0,ui=0,nR=0,fpsN=0,fps=0,fpsT=performance.now();
+const R=new T.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,eco?1.25:1.5));$('#view').appendChild(R.domElement);
 const scene=new T.Scene();scene.background=new T.Color('#0f1424');
 const cam=new T.PerspectiveCamera(32,1,1,200);
 scene.add(new T.HemisphereLight('#fff4dc','#39406a',2.1));const sun=new T.DirectionalLight('#ffe9bd',1.6);sun.position.set(12,20,10);scene.add(sun);
@@ -114,7 +117,7 @@ const by=id=>A.find(a=>a.id===id);
 // caminhos
 const DOOR={meet:[[-11.7,-3.2],[-11.7,-1]],court:[[13.8,-3.2],[13.8,-1]]};
 const roomOf=(x,z)=>x<-6.4&&z<-2.2?'meet':x>10&&z<-2.2?'court':'';
-function go(a,x,z,done,sit=false,face=Math.PI){const p=a.g.position,from=roomOf(p.x,p.z),to=roomOf(x,z),path=[];
+function go(a,x,z,done,sit=false,face=Math.PI){wake();const p=a.g.position,from=roomOf(p.x,p.z),to=roomOf(x,z),path=[];
  if(from!==to){if(from)path.push(...DOOR[from]);else if(p.z<-2)path.push([p.x+1.5,p.z],[p.x+1.5,.3]);
   if(to)path.push(DOOR[to][1],DOOR[to][0]);else if(z<-2)path.push([x+1.5,.3],[x+1.5,z])}
  else if(!from&&(p.z<-2||z<-2)){if(p.z<-2)path.push([p.x+1.5,p.z],[p.x+1.5,.3]);if(z<-2)path.push([x+1.5,.3],[x+1.5,z])}
@@ -127,7 +130,7 @@ const rest=a=>go(a,...HOME[a.i],null,false,(a.i%5-2)*.3);
 const COLS=['A fazer','Fazendo','Revisão','Sua aprovação','Feito'];
 let light=false,cards=[],nid=1,paused=false,speed=1,meeting=null,sel='dev';
 const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function say(a,text,chat=true){a.say=4.5;a.tag.querySelector('i').textContent=text.length>70?text.slice(0,68)+'…':text;if(chat)line(a.n,a.c,text)}
+function say(a,text,chat=true){wake();a.say=4.5;a.tag.querySelector('i').textContent=text.length>70?text.slice(0,68)+'…':text;if(chat)line(a.n,a.c,text)}
 function fmt(s){return s.split(/(`[^`]+`)/).map((p,i)=>i%2?'<code>'+p.slice(1,-1)+'</code>':p.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,;:!?]|$)/g,'$1<em>$2</em>')).join('')}
 function md(t){const L=esc(t).split('\n'),o=[];let i=0,para=[];const fl=()=>{if(para.length)o.push('<p>'+para.map(fmt).join('<br>')+'</p>');para=[]};
  const cells=r=>r.trim().replace(/^\||\|$/g,'').split('|').map(c=>fmt(c.trim()));
@@ -173,7 +176,7 @@ async function talk(){const t=$('#msg').value.trim();if(!t||$('#send').disabled)
   if(r.status===409)aviso('O Logos ainda está respondendo. Espere ou clique em Parar.');else if(!r.ok){aviso('Não consegui enviar ('+r.status+').');$('#msg').value=t}}
  catch{aviso('Sem conexão com a Ágora.');$('#msg').value=t}}
 // interface
-function pick(id){sel=id;$('#to').value=id;A.forEach(a=>a.ring.visible=a.id===id)}
+function pick(id){wake();sel=id;$('#to').value=id;A.forEach(a=>a.ring.visible=a.id===id)}
 function team(){$('#team').innerHTML=A.map(a=>`<div class="p ${a.id===sel?'on':''}" data-id="${a.id}" style="--c:${a.c}"><u></u><div><b>${a.n}</b><small>${a.id==='claude'?'orquestrador':a.id} · ${LIVE?esc(a.status||'livre'):meeting?'em reunião':a.task?(a.task.col===3?'aguardando você':['','trabalhando','revisando'][a.task.col]||'trabalhando'):'livre'}</small></div></div>`).join('')}
 $('#team').onclick=e=>{const p=e.target.closest('.p');if(!p)return;pick(p.dataset.id);const a=by(p.dataset.id);if(LIVE&&a.id!=='claude'){$('#msg').value='@'+a.n+' '+$('#msg').value.replace(/^@\p{L}+\s*/u,'');$('#msg').focus();$('#msg').dispatchEvent(new Event('input'))}};
 $('#to').innerHTML='<option value="todos">@todos</option>'+A.map(a=>`<option value="${a.id}">@${a.n}</option>`).join('');
@@ -218,10 +221,10 @@ el.onpointermove=e=>{if(!down)return;const dx=e.clientX-down.x,dy=e.clientY-down
  if(down.pan){const k=dist/900;want.x-=(dx*Math.cos(yaw)+dy*Math.sin(yaw))*k;want.z-=(dy*Math.cos(yaw)-dx*Math.sin(yaw))*k}else{yaw-=dx*.005;pitch=Math.min(1.35,Math.max(.35,pitch+dy*.004))}};
 const ray=new T.Raycaster();el.onpointerup=e=>{if(down&&down.m<6){const r=el.getBoundingClientRect();ray.setFromCamera({x:(e.clientX-r.left)/r.width*2-1,y:-(e.clientY-r.top)/r.height*2+1},cam);const h=ray.intersectObjects(A.map(a=>a.g),true)[0];if(h&&h.object.userData.id)pick(h.object.userData.id)}down=null};
 el.oncontextmenu=e=>e.preventDefault();el.onwheel=e=>{e.preventDefault();wd=Math.min(70,Math.max(10,wd*(e.deltaY>0?1.1:.9)))};
-function size(){const v=$('#view');R.setSize(v.clientWidth,v.clientHeight,false);cam.aspect=v.clientWidth/v.clientHeight;cam.updateProjectionMatrix()}
+function size(){wake();const v=$('#view');R.setSize(v.clientWidth,v.clientHeight,false);cam.aspect=v.clientWidth/v.clientHeight;cam.updateProjectionMatrix()}
 addEventListener('resize',size);size();
 
-const v=new T.Vector3();let last=performance.now(),clock=0,ui=0;
+const v=new T.Vector3();let last=performance.now(),clock=0;
 function step(dt){clock+=dt;
  if(meeting){if(meeting.arrived>=A.length){meeting.t-=dt;if(meeting.t<=0){if(meeting.k<TALK.length){const[id,t]=TALK[meeting.k++];A.forEach(a=>a.say=0);say(by(id),t);meeting.t=2.4}else endMeeting()}}}
  dispatch();
@@ -237,20 +240,55 @@ function step(dt){clock+=dt;
   if(busy&&!LIVE){a.work-=dt;if(a.work<=0)finish(a)}
   DESK[a.i].screen.material.color.set(busy&&a.sit?(Math.sin(clock*8+a.i)>0?'#5fc4b8':'#4a9e96'):'#27325a');
   a.say-=dt;a.tag.classList.toggle('talk',a.say>0)}}
-function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-last)/1000);last=now;
+const quiet=()=>{if(down||meeting)return false;if(Math.abs(dist-wd)>.02||target.distanceToSquared(want)>1e-4)return false;for(const a of A)if(a.path.length||a.work>0||a.say>0)return false;return true};
+function wake(){quietN=0;ui=0;if(timer){clearTimeout(timer);timer=0}if(!raf&&!document.hidden)raf=requestAnimationFrame(frame)}
+const ecoBtn=$('#eco');
+function ecoTip(){ecoBtn.classList.toggle('sel',eco);ecoBtn.title=(eco?'Modo econômico ligado: 30 quadros por segundo com atividade, 4 quando está tudo parado, e resolução um pouco menor. ':'Modo econômico desligado: desenha na velocidade máxima da tela. ')+'Agora: '+fps+' quadros por segundo. Clique para '+(eco?'desligar':'ligar')+'.'}
+ecoBtn.onclick=()=>{eco=!eco;try{localStorage.setItem('agora-eco',eco?'sim':'nao')}catch{}R.setPixelRatio(Math.min(devicePixelRatio,eco?1.25:1.5));size();ecoTip()};
+['pointerdown','keydown','wheel','click'].forEach(t=>addEventListener(t,wake,true));
+document.addEventListener('visibilitychange',wake);
+function frame(now){raf=0;if(document.hidden)return;
+ if(eco&&now-lastR<(quietN>12?240:30)){raf=requestAnimationFrame(frame);return}
+ const dt=Math.min(.05,(now-last)/1000);last=now;lastR=now;
  if(!paused)for(let k=0;k<speed;k++)step(dt);
  target.lerp(want,.1);dist+=(wd-dist)*.1;const d=dist*Math.max(1,1.65/cam.aspect);
  cam.position.set(target.x+Math.sin(yaw)*Math.cos(pitch)*d,Math.sin(pitch)*d,target.z+Math.cos(yaw)*Math.cos(pitch)*d);cam.lookAt(target);
- R.render(scene,cam);
+ R.render(scene,cam);nR++;fpsN++;
  const W=el.clientWidth,H=el.clientHeight;for(const a of A){v.copy(a.g.position);v.y=3;v.project(cam);a.tag.style.transform=`translate(${(v.x+1)/2*W}px,${(1-v.y)/2*H}px) translate(-50%,-100%)`;a.tag.style.zIndex=a.say>0?3:1}
- if((ui-=dt)<0){ui=.3;team()}}
+ if((ui-=dt)<0){ui=.3;team()}
+ quietN=quiet()?quietN+1:0;
+ if(now-fpsT>=1000){fps=Math.round(fpsN*1000/(now-fpsT));fpsN=0;fpsT=now;ecoTip()}
+ if(eco&&quietN>12)timer=setTimeout(()=>{timer=0;raf=requestAnimationFrame(frame)},250);else raf=requestAnimationFrame(frame)}
 if(LIVE)ligar();else{card('Recuperar senha','dev');card('Modelo de tokens','dados');card('Tela de redefinição','ux');
 line('Sala','#8f96b8','Atividade simulada. Envie uma mensagem ou crie um cartão.')}
-function theme(on){light=on;document.documentElement.classList.toggle('light',on);scene.background.set(on?'#cfe3f0':'#0f1424');outer.color.set(on?'#efe6cf':'#2b3355');$('#theme').textContent=on?'Modo escuro':'Modo claro';board();try{localStorage.setItem('agora-tema',on?'claro':'escuro')}catch{}}
+function theme(on){wake();light=on;document.documentElement.classList.toggle('light',on);scene.background.set(on?'#cfe3f0':'#0f1424');outer.color.set(on?'#efe6cf':'#2b3355');$('#theme').textContent=on?'Modo escuro':'Modo claro';board();try{localStorage.setItem('agora-tema',on?'claro':'escuro')}catch{}}
 $('#theme').onclick=()=>theme(!light);
 let saved;try{saved=localStorage.getItem('agora-tema')}catch{}
 theme(saved?saved==='claro':matchMedia('(prefers-color-scheme: light)').matches);
-window.demo={step,meet};
+window.demo={step,meet,renders:()=>nR,fps:()=>fps,eco:()=>eco,quiet:()=>quietN>12};
+
+
+// ---- orçamento: avisa aos 80% e aos 100% do limite do dia e da semana (limites definidos no painel Gastos) ----
+const lerOrc=()=>{try{const o=JSON.parse(localStorage.getItem('agora-orc')||'null');return o&&(o.d>0||o.s>0)?o:null}catch{return null}};
+const dinheiro=x=>{let f=0;try{f=parseFloat(localStorage.getItem('agora-fx'))||0}catch{}return(f?'R$ ':'US$ ')+(x*(f||1)).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})};
+function avisa({nv,nome,gasto,lim}){
+ const txt=nv>=100?`Orçamento ${nome} ultrapassado: ${dinheiro(gasto)} de ${dinheiro(lim)}.`:`Orçamento ${nome} em ${Math.round(gasto/lim*100)}%: ${dinheiro(gasto)} de ${dinheiro(lim)}.`;
+ $('#altxt').textContent=txt;$('#alerta').className='on w'+nv;
+ line('Sala',nv>=100?'#cf7480':'#e0b15a',txt);say(by('claude'),nv>=100?'Passamos do limite. Vale rever o ritmo.':'Estamos chegando no limite do orçamento.',false)}
+async function checaOrc(){
+ const o=lerOrc();if(!o)return;
+ let D;try{const r=await fetch('/uso.json?escopo='+(o.e==='tudo'?'tudo':'projeto'));if(!r.ok)return;D=await r.json()}catch{return}
+ let vistos={};try{vistos=JSON.parse(localStorage.getItem('agora-alertas')||'{}')}catch{}
+ let pior=null;
+ for(const[k,nome,b,lim]of[['d','do dia',D.dias[D.dias.length-1],o.d],['s','da semana',D.semanas[D.semanas.length-1],o.s]]){
+  if(!(lim>0))continue;const nv=b.total>=lim?100:b.total>=lim*.8?80:0;if(!nv)continue;
+  const ant=(vistos[k]||'').split('|');if(ant[0]===b.k&&+ant[1]>=nv)continue;
+  vistos[k]=b.k+'|'+nv;if(!pior||nv>pior.nv)pior={nv,nome,gasto:b.total,lim}}
+ try{localStorage.setItem('agora-alertas',JSON.stringify(vistos))}catch{}
+ if(pior)avisa(pior)}
+let orcT=0;const checaSoon=()=>{if(!lerOrc())return;clearTimeout(orcT);orcT=setTimeout(checaOrc,3000)};
+addEventListener('storage',e=>{if(e.key==='agora-orc')checaOrc()});
+$('#altx').onclick=()=>{$('#alerta').className=''};$('#altver').onclick=()=>$('#cost').click();
 
 // ---- ao vivo: eventos reais do Claude Code ----
 function ligar(){
@@ -267,6 +305,7 @@ function ligar(){
  const pending=()=>{const w=[...waits.values()].pop();$('#ok').style.display=w?'block':'none';if(w)$('#oktext').textContent=w};
  const act=$('#act'),note=(a,t,bubble)=>{if(bubble)say(a,t,false);const d=document.createElement('div');d.innerHTML=`<b>${esc(a.n)}</b> ${esc(t)}`;act.appendChild(d);while(act.children.length>300)act.firstChild.remove();act.scrollTop=1e9};
  function on(e){
+  wake();
   if(e.inicio!==boot){boot=e.inicio;last=0}if(e.n<=last)return;last=e.n;
   if(e.ev==='Chat'){const c=by('claude');
    const ag=by(e.agente)||c;
@@ -291,12 +330,13 @@ function ligar(){
   if(e.ev==='PermissionRequest'){a.status='aguardando você';a.work=0;waits.set(k,a.n+' espera sua permissão no terminal: '+humano(e.ferramenta,e.detalhe).toLowerCase());note(a,'Precisa da sua permissão',true)}
   if(e.ev==='SubagentStart'){const c=open(a.id,sid,e.id)||mk(a.id,e.tipo||'subagente',a.id==='qa'?2:1);c.sid=sid;c.key=e.id;a.status='começando';goTo(a,a.id==='qa'?'court':'desk');work(a);note(a,'Começou'+(a.id==='claude'&&e.tipo?' ('+e.tipo+')':''),true)}
   if(e.ev==='SubagentStop'){done(open(a.id,sid,e.id));waits.delete(k);if(!cards.some(c=>c.col<4&&c.who===a.id&&c.key))rest1(a);note(a,'Terminou',true)}
+  if(e.ev==='Stop'||e.ev==='SubagentStop')checaSoon();
   if(e.ev==='Stop'){done(open('claude',sid));rest1(by('claude'));note(by('claude'),'Respondeu',true)}
   if(e.ev==='SessionEnd'){cards.filter(c=>c.sid===sid&&c.col<4).forEach(c=>{c.col=4;rest1(by(c.who))});sessions.delete(sid);for(const x of waits.keys())if(x.startsWith(sid))waits.delete(x);rest1(by('claude'));note(by('claude'),'Sessão encerrada')}
   pending();pill.textContent='Ao vivo · '+sessions.size+(sessions.size===1?' sessão':' sessões')}
- pill.textContent='Conectando…';
+ pill.textContent='Conectando…';setTimeout(checaOrc,1500);
  const es=new EventSource('/eventos');
  es.onopen=()=>{pill.textContent='Ao vivo · '+sessions.size+' sessões';if(fresh){fresh=false;line('Sala','#8f96b8','Aguardando o Claude Code. Abra uma sessão nova na pasta observada.')}};
  es.onerror=()=>pill.textContent='Desconectado';
  es.onmessage=m=>on(JSON.parse(m.data));
-}requestAnimationFrame(frame);
+}wake();

@@ -11,6 +11,10 @@ svg{width:100%;height:auto;display:block;background:var(--card);border:1px solid
 .leg{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0;font-size:12.5px;color:var(--muted)}.leg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
 table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}th{color:var(--muted);font-weight:600;font-size:12px}
 .nota{color:var(--muted);font-size:12.5px;line-height:1.55;margin-top:8px;overflow-wrap:anywhere}.vazio{padding:22px;text-align:center;color:var(--muted)}
+.orc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}.ot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.ot b{font:700 14px Inter,system-ui,Segoe UI,sans-serif}.ot span{flex:1;color:var(--muted);font-size:12.5px;min-width:140px}.ot label{color:var(--muted);font-size:12.5px}.ot input{width:92px}
+.trilho{position:relative;height:10px;border-radius:99px;background:var(--line);overflow:visible}.trilho i{display:block;height:100%;border-radius:99px;background:#5fc4b8}.trilho i.a{background:#e0b15a}.trilho i.e{background:#cf7480}.trilho u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--muted);opacity:.55;text-decoration:none}
+.aviso{font-size:12.5px;margin-top:6px}.aviso.a{color:#b9852a}.aviso.e{color:#cf7480}:root:not(.light) .aviso.a{color:#e0b15a}
+.barra{display:inline-block;height:8px;border-radius:99px;background:#6aa9cf;vertical-align:middle}.ctx th:nth-child(2),.ctx td:nth-child(2){text-align:left}.ctx td:nth-child(2){color:var(--muted)}
 </style></head><body>
 <div class="bar"><h1>Gastos de tokens</h1><span class="sp"></span>
 <select id="esc"><option value="projeto">Este projeto</option><option value="tudo">Todos os projetos</option></select>
@@ -18,7 +22,7 @@ table{width:100%;border-collapse:collapse;background:var(--card);border-radius:1
 <button id="ref">Atualizar</button></div>
 <div id="out"><div class="vazio">Lendo as conversas…</div></div>
 <script>
-const $=s=>document.querySelector(s);let D=null,per='dia',met='valor';
+const $=s=>document.querySelector(s);let D=null,C=null,per='dia',met='valor';
 const q=new URLSearchParams(location.search);if(q.get('tema')==='claro')document.documentElement.classList.add('light');
 let fx=0;try{fx=parseFloat(localStorage.getItem('agora-fx'))||0}catch{}if(fx)$('#fx').value=String(fx).replace('.',',');
 const COR={i:'#6aa9cf',o:'#e0b15a',w:'#b181aa',r:'#5fc4b8'},NOME={i:'Entrada',o:'Saída',w:'Escrita de cache',r:'Leitura de cache'};
@@ -27,12 +31,30 @@ const tok=x=>x>=1e9?(x/1e9).toFixed(2).replace('.',',')+' bi':x>=1e6?(x/1e6).toF
 const usd=x=>fx?'R$ '+(x*fx).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}):'US$ '+x.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const rot=(b,p)=>{if(p==='mes'){const[a,m]=b.k.split('-');return['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+m-1]+'/'+a.slice(2)}const[,m,d]=b.k.split('-');return d+'/'+m};
+
+const lerOrc=()=>{try{return JSON.parse(localStorage.getItem('agora-orc')||'null')||{}}catch{return{}}};
+function orcamento(hoje,sem){
+ const o=lerOrc(),moeda=fx?'R$':'US$',conv=x=>x>0?String(+(x*(fx||1)).toFixed(2)).replace('.',','):'';
+ const linha=(k,nome,b)=>{const lim=o[k]>0?o[k]:0,p=lim?b.total/lim:0,cl=!lim?'':p>=1?'e':p>=.8?'a':'';
+  const av=!lim?'':p>=1?`<div class="aviso e">Limite ultrapassado em ${usd(b.total-lim)}.</div>`:p>=.8?`<div class="aviso a">Faltam ${usd(lim-b.total)} para o limite.</div>`:'';
+  return `<div class="orc"><div class="ot"><b>${nome}</b><span>${usd(b.total)}${lim?` de ${usd(lim)} · ${Math.round(p*100)}%`:' · sem limite definido'}</span><label>Limite <input data-o="${k}" inputmode="decimal" placeholder="${moeda} 0" value="${conv(lim)}"></label></div><div class="trilho"><i class="${cl}" style="width:${Math.min(100,p*100)}%"></i><u style="left:80%" title="Aviso aos 80%"></u></div>${av}</div>`};
+ return `<h2>Orçamento</h2>${linha('d','Hoje',hoje)}${linha('s','Esta semana',sem)}<p class="nota">A Ágora avisa no escritório quando o gasto chega a 80% e a 100% do limite. O valor é o equivalente na API, a mesma conta de cima, para o filtro escolhido ao lado de "Atualizar". Deixe o campo vazio para não ter limite. Os limites ficam guardados neste navegador, em dólar.</p>`}
+function ctx(){
+ if(!C||!C.itens.length)return'';
+ const I=C.itens,L=C.licoes,fixo=I.reduce((t,i)=>t+i.sempre,0),ag=I.filter(i=>i.tipo==='agente'),maior=ag.slice().sort((a,b)=>b.demanda-a.demanda)[0],media=ag.length?Math.round(ag.reduce((t,i)=>t+i.demanda,0)/ag.length):0;
+ const max=Math.max(...I.map(i=>i.demanda),1),tot=I.reduce((t,i)=>t+i.demanda,0);
+ const lic=L.aprovadas?`<div class="c eco"><small>Lições do grafo</small><b>${L.porConsulta!=null?tok(L.porConsulta):'—'}</b><span>${L.porConsulta!=null?`tokens devolvidos por consulta, em média (${n(L.consultas)} consultas). Colar as ${L.aprovadas} lições aprovadas custaria ${tok(L.tokens)}.`:`Ainda sem consultas. Colar as ${L.aprovadas} lições aprovadas custaria ${tok(L.tokens)} tokens; o grafo devolve só as do papel.`}</span></div>`:'';
+ const linhas=I.slice().sort((a,b)=>b.demanda-a.demanda).map(i=>`<tr><td>${esc(i.rotulo)}</td><td>${i.tipo==='agente'?'agente':'skill'}</td><td>${n(i.sempre)}</td><td>${n(i.demanda)}</td><td style="text-align:left;width:26%"><span class="barra" style="width:${Math.max(2,i.demanda/max*100)}%" title="${Math.round(i.demanda/tot*100)}% do total"></span></td></tr>`).join('');
+ return `<h2>Contexto do kit</h2><div class="cards"><div class="c"><small>Carga fixa por sessão</small><b>${tok(fixo)}</b><span>tokens de nomes e descrições dos ${I.length} itens que o Claude Code lista ao abrir uma sessão</span></div><div class="c"><small>Ao chamar um agente</small><b>${tok(media)}</b><span>tokens em média${maior?`; a mais pesada é ${esc(maior.rotulo)}, com ${tok(maior.demanda)}`:''}. Só entra quando o agente é chamado.</span></div>${lic}</div>`+
+ `<table class="ctx" style="margin-top:10px"><tr><th>Peça</th><th>Tipo</th><th>Sempre</th><th>Ao chamar</th><th></th></tr>${linhas}</table>`+
+ `<p class="nota"><b>Como lemos isso.</b> Medimos o tamanho dos arquivos do kit (${C.origem==='projeto'?'instalados nesta pasta':'do pacote da Ágora'}), com ${esc(C.aproximacao)}, então é uma estimativa. "Sempre" é o que fica no contexto de toda sessão; "Ao chamar" é o corpo da peça, que só entra quando ela é usada. Skills podem ter arquivos extras que não estão contados. Para enxugar, comece pelas peças do topo da tabela.</p>`}
 const lista=()=>D[per==='dia'?'dias':per==='semana'?'semanas':'meses'];
 function render(){
  if(!D)return;const L=lista(),cur=L[L.length-1],hoje=D.dias[D.dias.length-1],sem=D.semanas[D.semanas.length-1],mes=D.meses[D.meses.length-1];
  const card=(t,b)=>`<div class="c"><small>${t}</small><b>${usd(b.total)}</b><span>${tok(b.tokens)} tokens · ${b.sessoes} ${b.sessoes===1?'sessão':'sessões'}</span></div>`;
  const eco=b=>b.eco+b.kit.valor;
  let h=`<div class="cards">${card('Hoje',hoje)}${card('Esta semana',sem)}${card('Este mês',mes)}<div class="c eco"><small>Economia estimada no mês</small><b>${usd(eco(mes))}</b><span>cache ${usd(mes.eco)} · kit ${usd(mes.kit.valor)}</span></div></div>`;
+ h+=orcamento(hoje,sem);
  h+=`<h2>Evolução</h2><div class="bar"><button data-p="dia" class="${per==='dia'?'on':''}">Dia</button><button data-p="semana" class="${per==='semana'?'on':''}">Semana</button><button data-p="mes" class="${per==='mes'?'on':''}">Mês</button><span class="sp"></span><button data-m="valor" class="${met==='valor'?'on':''}">Valor</button><button data-m="tokens" class="${met==='tokens'?'on':''}">Tokens</button></div>`;
  h+=chart(L)+`<div class="leg">${['i','o','w','r'].map(k=>`<span><i style="background:${COR[k]}"></i>${NOME[k]}</span>`).join('')}</div>`;
  h+=`<h2>Quanto estamos economizando</h2><div class="cards">`+
@@ -40,6 +62,7 @@ function render(){
   `<div class="c eco"><small>Grafo de práticas do kit · estimado</small><b>${cur.kit.consultas?usd(cur.kit.valor):'sem dados'}</b><span>${cur.kit.consultas?`${n(cur.kit.consultas)} consultas, ~${tok(cur.kit.tokensEvitados)} tokens de contexto que não precisaram ser carregados`:'Ainda não houve consultas ao grafo neste período.'}</span></div>`+
   `<div class="c"><small>Trabalho em subagentes</small><b>${(()=>{const x=cur.tokens?cur.subTok/cur.tokens*100:0;return x>0&&x<1?'<1':Math.round(x)})()}%</b><span>dos tokens do período rodaram em contexto separado, sem inflar a conversa principal</span></div></div>`;
  h+=`<p class="nota"><b>Como lemos isso.</b> O valor "medido" vem dos números de uso gravados pelo Claude Code, vezes a tabela de preços da API (${esc(D.precos.consultado_em)}). A economia do cache é exata para esse uso. A do kit é uma estimativa: a cada consulta, contamos quanto o agente teria carregado se lesse todas as lições aprovadas, menos o que o grafo devolveu (1 token ≈ 4 caracteres), valorado a US$ ${D.precos.entradaPorMilhao}/milhão de entrada (${esc(D.precos.referenciaKit||'modelo padrão')}). Não dá para medir o que não aconteceu, então trate como ordem de grandeza.</p>`;
+ h+=ctx();
  const ms=Object.entries(cur.modelos).sort((a,b)=>b[1].custo-a[1].custo||b[1].tok-a[1].tok);
  h+=`<h2>Por modelo · ${per==='dia'?'hoje':per==='semana'?'esta semana':'este mês'}</h2>`+(ms.length?`<table><tr><th>Modelo</th><th>Mensagens</th><th>Tokens</th><th>Valor</th></tr>${ms.map(([m,v])=>`<tr><td>${esc(m)}</td><td>${n(v.msgs)}</td><td>${tok(v.tok)}</td><td>${v.custo?usd(v.custo):'sem preço'}</td></tr>`).join('')}</table>`:'<div class="vazio">Nenhum uso neste período.</div>');
  h+=`<p class="nota">${n(D.mensagens)} mensagens lidas em ${n(D.arquivos)} arquivos · ${D.escopo==='tudo'?'todos os projetos':esc(D.projeto)}. Em planos de assinatura você não paga por token: o valor é o equivalente na API, bom para comparar períodos e medir ganho. Modelos sem preço na tabela entram nos tokens, mas não no valor.${fx?'':' Informe a cotação do dólar no topo para ver em reais.'}</p>`;
@@ -55,8 +78,11 @@ function chart(L){
   s+=`<rect x="${pl+i*step}" y="${pt}" width="${step}" height="${ih}" fill="transparent"><title>${rot(b,per)}: ${usd(b.total)} · ${tok(b.tokens)} tokens</title></rect>`;
   if(L.length<=14||i%Math.ceil(L.length/12)===0||i===L.length-1)s+=`<text x="${x+bw/2}" y="${H-8}" text-anchor="middle">${rot(b,per)}</text>`});
  return s+'</svg>'}
-async function carrega(){$('#out').innerHTML='<div class="vazio">Lendo as conversas…</div>';try{const r=await fetch('/uso.json?escopo='+$('#esc').value);if(!r.ok)throw 0;D=await r.json();render()}catch{$('#out').innerHTML='<div class="vazio">Não consegui ler o uso. Confira se o Claude Code já gravou conversas neste computador.</div>'}}
+async function carrega(){$('#out').innerHTML='<div class="vazio">Lendo as conversas…</div>';try{const r=await fetch('/uso.json?escopo='+$('#esc').value);if(!r.ok)throw 0;D=await r.json();try{const c=await fetch('/contexto.json');C=c.ok?await c.json():null}catch{C=null}render()}catch{$('#out').innerHTML='<div class="vazio">Não consegui ler o uso. Confira se o Claude Code já gravou conversas neste computador.</div>'}}
 document.addEventListener('click',e=>{const b=e.target.closest('button[data-p],button[data-m]');if(!b)return;if(b.dataset.p)per=b.dataset.p;if(b.dataset.m)met=b.dataset.m;render()});
+document.addEventListener('change',e=>{const i=e.target.closest('input[data-o]');if(!i)return;
+ const v=parseFloat(i.value.replace(',','.')),o=lerOrc();o[i.dataset.o]=v>0?+(v/(fx||1)).toFixed(4):0;o.e=$('#esc').value;
+ try{localStorage.setItem('agora-orc',JSON.stringify(o));localStorage.removeItem('agora-alertas')}catch{}render()});
 $('#ref').onclick=carrega;$('#esc').onchange=carrega;
 $('#fx').onchange=()=>{fx=parseFloat($('#fx').value.replace(',','.'))||0;try{localStorage.setItem('agora-fx',String(fx))}catch{}render()};
 carrega();
