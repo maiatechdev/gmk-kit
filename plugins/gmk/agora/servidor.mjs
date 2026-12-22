@@ -38,6 +38,19 @@ export function configurar(projeto, porta, ligar) {
   return arquivo
 }
 
+const PAPEIS = ['analista', 'pm', 'po', 'sm', 'arquiteto', 'ux', 'dados', 'dev', 'qa', 'devops']
+
+// Lê a ficha do agente (arquivo do plugin) para o chat falar com a voz dele.
+function ficha(id) {
+  if (!PAPEIS.includes(id)) return null
+  const arq = join(aqui, '..', 'agents', id + '.md')
+  if (!existsSync(arq)) return null
+  const texto = readFileSync(arq, 'utf8').replace(/\r\n/g, '\n')
+  const corpo = texto.replace(/^---\n[\s\S]*?\n---\n/, '').trim()
+  const nome = /^description:\s*"?([^"(]+?)\s*\(/m.exec(texto)?.[1] ?? id
+  return { nome, corpo }
+}
+
 export function servir(porta, { projeto = process.cwd(), editar = false } = {}) {
   const historico = []
   const ouvintes = new Set()
@@ -46,6 +59,9 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
   let n = 0
   let filho = null
   let sessao = null
+  let agenteChat = 'claude'
+  let fim = 0
+  const sessoesChat = new Set()
 
   const emitir = evento => {
     const linha = `data: ${JSON.stringify({ ...evento, n: ++n, inicio, hora: Date.now() })}\n\n`
@@ -53,12 +69,19 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
     if (historico.length > 500) historico.shift()
     for (const o of ouvintes) o.write(linha)
   }
-  const chat = (de, texto) => emitir({ ev: 'Chat', de, texto })
+  const chat = (de, texto, agente = agenteChat) => emitir({ ev: 'Chat', de, texto, agente })
   const ocupado = ocupado => emitir({ ev: 'Chat', de: 'estado', ocupado })
 
   // Conversa: roda o Claude Code sem tela (claude -p) na pasta observada e continua a mesma sessão.
   // O texto vai pela entrada padrão, nunca na linha de comando.
-  function conversar(texto) {
+  function conversar(texto, agente) {
+    agenteChat = agente
+    const f = ficha(agente)
+    const estilo = 'Você está conversando pela Ágora, o escritório visual dos agentes. Responda em português, como um colega de equipe: em linguagem natural, direto e curto, contando o que achou e o que fez. Não cole scripts, comandos, saídas de terminal nem blocos de código a menos que a pessoa peça; esses detalhes ela vê no Claude Code.'
+    const prompt = f
+      ? `${estilo}\n\nNesta conversa você é ${f.nome} (${agente}). Siga a ficha abaixo.\n\n<ficha>\n${f.corpo}\n</ficha>\n\nMensagem da pessoa:\n${texto}`
+      : `${estilo}\n\nMensagem da pessoa:\n${texto}`
+
     const args = ['-p', '--output-format', 'stream-json', '--verbose']
     if (sessao) args.push('--resume', sessao)
     if (editar) args.push('--permission-mode', 'acceptEdits')
@@ -73,7 +96,7 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
     const linha = l => {
       let m
       try { m = JSON.parse(l) } catch { return }
-      if (typeof m.session_id === 'string' && /^[0-9a-f-]{36}$/i.test(m.session_id)) sessao = m.session_id
+      if (typeof m.session_id === 'string' && /^[0-9a-f-]{36}$/i.test(m.session_id)) { sessao = m.session_id; sessoesChat.add(sessao.slice(0, 8)) }
       if (m.type === 'assistant' && !m.parent_tool_use_id) {
         for (const b of m.message?.content ?? []) if (b.type === 'text' && b.text?.trim()) { respondeu = true; chat('claude', b.text.trim()) }
       }
@@ -94,11 +117,12 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
     c.on('close', codigo => {
       if (resto.trim()) linha(resto)
       if (filho === c) filho = null
+      fim = Date.now()
       if (codigo && !respondeu && !c.killed) chat('erro', 'O Claude saiu com erro' + (erro.trim() ? ': ' + erro.trim() : '.'))
       ocupado(false)
     })
     c.stdin.on('error', () => {})
-    c.stdin.end(texto)
+    c.stdin.end(prompt)
   }
   function parar() {
     if (!filho) return
@@ -154,18 +178,23 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
     if (req.method === 'POST' && rota === '/evento') {
       // Navegadores sempre mandam Origin em POST: recusar impede eventos forjados por sites.
       if (req.headers.origin || !json) return res.writeHead(403).end()
-      return corpo(req, res, e => { emitir(e); res.writeHead(204).end() })
+      return corpo(req, res, e => {
+        // Eventos da sessão do chat são do agente com quem a pessoa está falando.
+        if ((filho || Date.now() - fim < 4000) && sessoesChat.has(e.sessao) && e.agente === 'claude') e.agente = agenteChat
+        emitir(e); res.writeHead(204).end()
+      })
     }
     // Conversa e controle: só a própria página (Origin igual ao Host) e com o token desta execução.
     if (req.method === 'POST' && (rota === '/conversar' || rota === '/parar')) {
       const o = req.headers.origin
       if (!json || req.headers['x-gmk-token'] !== token || (o && !hosts.map(h => 'http://' + h).includes(o))) return res.writeHead(403).end()
       if (rota === '/parar') { parar(); return res.writeHead(204).end() }
-      return corpo(req, res, ({ texto }) => {
+      return corpo(req, res, ({ texto, agente }) => {
         if (typeof texto !== 'string' || !texto.trim() || texto.length > 8000) return res.writeHead(400).end()
+        if (agente != null && !PAPEIS.includes(agente)) return res.writeHead(400).end()
         if (filho) return res.writeHead(409).end()
-        chat('voce', texto.trim())
-        conversar(texto.trim())
+        chat('voce', texto.trim(), agente ?? 'claude')
+        conversar(texto.trim(), agente ?? 'claude')
         res.writeHead(202).end()
       })
     }
