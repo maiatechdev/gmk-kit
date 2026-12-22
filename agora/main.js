@@ -42,9 +42,9 @@ for(const[x,z]of[[-16,3.6],[-16,10.4],[-7,10.4]]){cyl(scene,.2,.3,1.4,'#7a5a3a',
 rug(1,7.6,9,7,'#6e4a3f');for(let i=0;i<3;i++){const g=grp(scene,-2+i*3,0,10.8);box(g,2.6,2,.6,'#6e4527',0,1,0);for(let y=0;y<3;y++)for(let k=0;k<9;k++)box(g,.2,.45,.1,['#cf7480','#6aa9cf','#e0b15a','#86c795','#8d92cc'][(k+y+i)%5],-1.05+k*.26,.45+y*.6,-.32)}
 DESK.push([2.4,-10.9]);
 // posto do orquestrador (Logos): atrás da oficina, de frente para o time
-if(LIVE){rug(2.4,-10.5,7.4,3.6,'#c9a24a');rug(2.4,-10.5,7,3.2,'#6e2f3a');
+if(LIVE){box(scene,7.4,.04,3.4,'#c9a24a',2.4,.03,-10.5);box(scene,7,.04,3,'#6e2f3a',2.4,.045,-10.5);
  const g=grp(scene,2.4,0,-9.7);g.rotation.y=Math.PI;box(g,3.4,.14,1.1,'#8a5a34',0,1,0);for(const s of[-1.55,1.55])box(g,.12,.95,.95,'#6e4527',s,.5,0);
- const sc=[];for(const x of[-1,0,1])box(g,.8,.52,.06,'#141a2c',x,1.5,-.2),sc.push(box(g,.7,.42,.02,new T.MeshBasicMaterial({color:'#27325a'}),x,1.5,-.24));
+ const sc=[];for(const x of[-1,0,1]){box(g,.8,.52,.06,'#141a2c',x,1.5,-.2);sc.push(box(g,.7,.42,.02,new T.MeshBasicMaterial({color:'#27325a'}),x,1.5,-.15));box(g,.12,.2,.12,'#333a55',x,1.12,-.22)}
  DESK[10].screen={material:{color:{set(c){sc.forEach(m=>m.material.color.set(c))}}}};
  box(scene,.9,1.5,.5,'#6e2f3a',2.4,.75,-12.2);box(scene,.7,.12,.5,'#e0b15a',2.4,1.55,-12.2);box(scene,1,2.3,.15,'#6e2f3a',2.4,1.15,-12.45);
  for(const x of[-.9,5.7]){cyl(scene,.3,.4,1.1,'#cfc4a8',x,.55,-10.5);cyl(scene,.2,.28,.25,'#e0b15a',x,1.2,-10.5);ball(scene,.28,'#ff9a3c',x,1.55,-10.5)}
@@ -178,7 +178,8 @@ function team(){$('#team').innerHTML=A.map(a=>`<div class="p ${a.id===sel?'on':'
 $('#team').onclick=e=>{const p=e.target.closest('.p');if(!p)return;pick(p.dataset.id);const a=by(p.dataset.id);if(LIVE&&a.id!=='claude'){$('#msg').value='@'+a.n+' '+$('#msg').value.replace(/^@\p{L}+\s*/u,'');$('#msg').focus();$('#msg').dispatchEvent(new Event('input'))}};
 $('#to').innerHTML='<option value="todos">@todos</option>'+A.map(a=>`<option value="${a.id}">@${a.n}</option>`).join('');
 $('#send').onclick=send;$('#stop').onclick=()=>fetch('/parar',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:'{}'}).catch(()=>{});
-$('#graph').onclick=()=>{$('#gframe').src='/grafo';$('#grafo').classList.add('open')};$('#cost').onclick=()=>{$('#cframe').src='/gastos?tema='+(light?'claro':'escuro');$('#gastos').classList.add('open')};$('#closec').onclick=()=>{$('#gastos').classList.remove('open');$('#cframe').removeAttribute('src')};
+$('#graph').onclick=()=>{$('#gframe').src='/grafo';$('#grafo').classList.add('open')};$('#cost').onclick=async()=>{$('#gastos').classList.add('open');const f=$('#cframe');f.removeAttribute('src');f.srcdoc='';let ok=false;try{ok=(await fetch('/gastos')).ok}catch{}
+ if(ok){f.removeAttribute('srcdoc');f.src='/gastos?tema='+(light?'claro':'escuro')}else f.srcdoc='<body style="font:15px system-ui;padding:24px;color:#8f96b8;background:#0f1424">Esta tela precisa da versão nova do servidor da Ágora. Feche a Ágora (Ctrl+C no terminal) e rode o comando <b>agora</b> de novo; depois recarregue a página.</body>'};$('#closec').onclick=()=>{$('#gastos').classList.remove('open');$('#cframe').removeAttribute('src')};
 $('#closeg').onclick=()=>{$('#grafo').classList.remove('open');$('#gframe').removeAttribute('src')};const msg=$('#msg'),men=$('#men');let hl=0,opts=[];
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const grow=()=>{msg.style.height='auto';msg.style.height=Math.min(msg.scrollHeight,200)+'px'};
