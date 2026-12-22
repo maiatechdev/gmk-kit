@@ -157,7 +157,7 @@ npx github:maiatechdev/gmk-kit agora caminho/do/projeto
 Abra http://127.0.0.1:4477 e inicie uma sessão nova do Claude Code na pasta. Os dez filósofos representam os agentes GMK; a sessão principal e os demais subagentes aparecem como Logos, o orquestrador.
 
 - **Chat com os agentes:** a caixa de mensagem da Ágora executa o `claude` (modo `-p`) na pasta observada e mantém a mesma conversa entre as mensagens. Digite `@` para chamar um agente (`@Galileu revise o dashboard`) ou clique no nome dele na lista: ele responde com a voz da própria ficha e é ele quem se mexe no escritório. Sem menção, quem responde é o Logos, o orquestrador (o próprio Claude), que fica no posto dele atrás da oficina. As respostas aparecem formatadas (tabelas, títulos, listas); scripts e comandos não entram na conversa, só uma descrição do que está sendo feito, na aba **Atividade**. A caixa de texto cresce conforme você escreve (Shift+Enter quebra a linha) e o painel pode ser alargado arrastando a borda ou pelo botão ⇔. É preciso ter o Claude Code instalado e logado; cada mensagem usa o seu plano ou a sua chave, como no terminal. O botão **Parar** interrompe a resposta.
-- **Permissões:** sem tela de terminal, o Claude do chat não consegue pedir autorização. Ferramentas que exigem permissão são negadas, então ele lê e responde, mas não edita nem roda comandos. Para liberar edição de arquivos no chat, inicie com `--editar` (usa `--permission-mode acceptEdits`). Aprovar pedidos pela tela ainda não existe; as sessões abertas no terminal continuam pedindo permissão no terminal.
+- **Permissões:** sem tela de terminal, o Claude do chat não consegue pedir autorização. Ferramentas que exigem permissão são negadas, então ele lê e responde, mas não edita nem roda comandos. Para liberar edição de arquivos no chat, inicie com `--editar` (usa `--permission-mode acceptEdits`). Para aprovar pedidos de permissão pela tela, veja [Aprovar permissões pela tela](#aprovar-permissões-pela-tela-opcional); sem essa opção, as sessões abertas no terminal continuam pedindo permissão no terminal.
 - **Grafo de práticas:** o botão no topo abre a constelação do projeto (lições aprovadas, agentes e stacks) em cima do escritório. Ela é gerada na hora a partir de `.gmk/knowledge/`.
 - **Modo econômico (ligado por padrão):** o escritório desenha 30 quadros por segundo quando há atividade e 4 quando está tudo parado, usa resolução um pouco menor e para de desenhar com a aba oculta ou minimizada. Qualquer evento, clique ou movimento do mouse acorda o desenho na hora. Em um teste com renderização por software, o uso de CPU do navegador parado caiu cerca de 70%; com placa de vídeo, os valores absolutos são bem menores. O botão **Econômico** liga e desliga, e a dica dele mostra os quadros por segundo de agora.
 - Funciona com o Claude Code. Outras ferramentas ainda não enviam eventos. Em sessões abertas no terminal, os filósofos só aparecem quando o trabalho é feito por eles (`/gmk:...` ou subagentes GMK); trabalho do Claude sem agente aparece como Logos.
@@ -187,13 +187,29 @@ A seção **Contexto do kit** mostra quanto cada peça pesa: a carga fixa por se
 
 O painel **Gastos** mostra quem gastou: uma tabela por agente (Logos, o Claude principal, e cada filósofo chamado como subagente, com chamadas, mensagens, tokens e valor), as **tarefas mais caras** dos últimos 30 dias (cada pedido seu vira uma tarefa, com o valor somado e a divisão entre os agentes) e as sessões recentes com o tamanho do contexto. Para ligar a conversa de um subagente ao nome dele, a Ágora guarda um registro local em `.gmk/agora/registro.jsonl` (nomes, horários e o começo do pedido, com senhas e chaves mascaradas). O arquivo fica só no seu computador e `.gmk/agora/.gitignore` o mantém fora do git. Subagentes que rodaram antes da Ágora abrir aparecem como "Subagente (não identificado)".
 
+<p align="center">
+  <img src="assets/gastos-agentes.png" alt="Painel Gastos com uma tabela de custo por agente" width="70%">
+</p>
+
+<p align="center">
+  <img src="assets/gastos-tarefas.png" alt="Painel Gastos com as tarefas mais caras e a divisão entre os agentes" width="70%">
+</p>
+
 #### Detector de desperdício
 
 Com a Ágora aberta, ela avisa no escritório (faixa no topo, linha no chat e fala do agente) quando algo se repete sem avançar: o mesmo arquivo ou busca lido 4 vezes em 10 minutos, o mesmo comando rodado 4 vezes sem editar nada no meio, a mesma ferramenta falhando 3 vezes, ou uma conversa passando de 150 mil tokens de contexto (ajuste com `GMK_AGORA_CONTEXTO_MAX`). Cada aviso aparece uma vez por janela e fica listado no painel Gastos, em "Alertas de desperdício". O detector só olha o nome da ferramenta e o alvo que o hook já envia, não lê conversa e não gasta token.
 
+<p align="center">
+  <img src="assets/gastos-sessoes.png" alt="Sessões com o tamanho do contexto e a lista de alertas de desperdício" width="70%">
+</p>
+
 #### Sugestão de modelo
 
-O painel Gastos compara, para cada agente, o que ele gastou no mês com o que custaria o mesmo trabalho um degrau abaixo (de Opus para Sonnet, de Sonnet para Haiku), usando os mesmos tokens e a tabela de preços. Agentes de trabalho leve (Zenão, Aristóteles e Heráclito, ou respostas curtas) aparecem como sugestão direta; os de trabalho que costuma pedir mais raciocínio aparecem como "avaliar". A conta não mede qualidade, então teste numa tarefa antes. Para trocar, coloque `model: sonnet` (ou `opus`, `haiku`) no cabeçalho do arquivo do agente.
+O painel Gastos compara, para cada agente, o que ele gastou no mês com o que custaria o mesmo trabalho um degrau abaixo (de Opus para Sonnet, de Sonnet para Haiku), usando os mesmos tokens e a tabela de preços. Agentes de trabalho leve (Zenão, Aristóteles e Heráclito, ou respostas curtas) aparecem como sugestão direta; os de trabalho que costuma pedir mais raciocínio aparecem com um asterisco, para avaliar antes. A conta não mede qualidade, então teste numa tarefa antes. Para trocar, coloque `model: sonnet` (ou `opus`, `haiku`) no cabeçalho do arquivo do agente.
+
+<p align="center">
+  <img src="assets/gastos-sugestao.png" alt="Tabela de sugestão de modelo por agente, com a economia estimada" width="70%">
+</p>
 
 #### Aprovar lições pela Ágora
 
@@ -203,16 +219,36 @@ No grafo de práticas aberto pela Ágora, ao clicar numa lição candidata apare
 
 Com `gmk-kit agora --aprovar`, os pedidos de permissão de **Bash, leitura e busca** aparecem na Ágora com o comando completo e os botões **Aprovar**, **Negar** e **Decidir no terminal**. Quem decide é só o seu clique: não existe "sempre permitir" nem aprovação automática. Sem resposta em 60 segundos (`GMK_AGORA_ESPERA` muda o prazo), com a Ágora fechada ou com qualquer erro, o terminal pergunta como sempre. Comandos longos demais para conferir (mais de 600 caracteres) só podem ser negados ou decididos no terminal, e edições de arquivo sempre ficam no terminal, onde você vê a mudança. O hook que espera sua resposta só é instalado nesse modo e some quando você abre a Ágora sem a opção. Enquanto espera, o pedido ainda não aparece no terminal.
 
+<p align="center">
+  <img src="assets/agora-aprovar.png" alt="Pedido de permissão para o git push na Ágora, com Aprovar, Negar e Decidir no terminal" width="85%">
+</p>
+
 #### Replay de sessões
 
 O botão **Replay** lista as sessões guardadas e abre uma delas em outra aba, refazendo os mesmos eventos no escritório, com pausar, 1×, 4× e 16× e uma barra para pular para qualquer ponto. Os eventos ficam em `.gmk/agora/eventos.jsonl` (resumos já mascarados do que o Claude Code fez, até 20 mil), só no seu computador e fora do git. A conversa do chat da Ágora não é guardada.
+
+<p align="center">
+  <img src="assets/agora-replay.png" alt="Replay de uma sessão no escritório, com a barra de tempo e as velocidades" width="85%">
+</p>
+
+#### Custo real pelo próprio Claude Code (opcional)
+
+Por padrão a Ágora estima o custo lendo os números dos registros locais. Com `gmk-kit agora --otel`, o Claude Code desta pasta passa a informar o custo e os tokens reais de cada resposta, por OpenTelemetry (métricas em OTLP/HTTP JSON), e o painel Gastos mostra uma seção "Custo informado pelo Claude Code", com o total por agente.
+
+- O receptor escuta só em `127.0.0.1:4478` (`GMK_AGORA_OTEL_PORT` muda a porta) e recusa chamadas de navegador.
+- Guardamos apenas valor, modelo, tipo de token, nome do agente e os 8 primeiros caracteres da sessão, em `.gmk/agora/otel.jsonl` (fora do Git). E-mail e dados de conta que o Claude Code envia são descartados.
+- A opção grava as variáveis de telemetria em `.claude/settings.local.json` desta pasta e vale para sessões novas. Se a pasta já tem telemetria própria, a Ágora não mexe. `gmk-kit agora --desligar` remove só o que ela colocou.
+
+#### Outras ferramentas
+
+Se o Codex CLI ou o Gemini CLI estiverem instalados, o painel Gastos também mostra os tokens deles (entrada, cache e saída, por dia, semana e mês), lendo só os números dos registros locais (`~/.codex/sessions` e `~/.gemini/tmp`). Não há valor em dinheiro, porque a tabela de preços é só do Claude. `CODEX_HOME` e `GMK_GEMINI_HOME` mudam a pasta de leitura. Cursor e Antigravity ainda não entram.
 
 ### O fluxo de uma tarefa
 
 1. Você pede no Claude Code, e a sessão principal chama o agente.
 2. O agente vai até a mesa; cada arquivo e comando aparece na lista de atividade.
 3. Galileu revisa no Areópago.
-4. Se algo precisar da sua permissão numa sessão do terminal, a tela avisa. A resposta é dada no terminal.
+4. Se algo precisar da sua permissão numa sessão do terminal, a tela avisa. Por padrão a resposta é dada no terminal; com `--aprovar`, pedidos de Bash, leitura e busca podem ser decididos na própria Ágora.
 5. O cartão chega a **Feito** no kanban.
 
 As imagens abaixo são uma demonstração com uma tarefa de exemplo.

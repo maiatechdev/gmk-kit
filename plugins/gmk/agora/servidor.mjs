@@ -1,4 +1,5 @@
 // Servidor local da Ágora e ligação dos hooks no projeto.
+import { servirOtel, configurarOtel } from './otel.mjs'
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -345,9 +346,11 @@ export function agora(args) {
   if (!existsSync(projeto)) { console.error('Pasta não encontrada: ' + projeto); process.exit(1) }
   if (desligar) {
     console.log('Ágora desligada: hooks removidos de ' + configurar(projeto, porta, false))
+    try { configurarOtel(projeto, Number(process.env.GMK_AGORA_OTEL_PORT) || 4478, false) } catch { /* arquivo de config ilegível: nada a limpar */ }
     return
   }
-  const aprovar = args.includes('--aprovar')
+  const portaOtel = Number(process.env.GMK_AGORA_OTEL_PORT) || 4478
+  const aprovar = args.includes('--aprovar'), otel = args.includes('--otel')
   const servidor = servir(porta, { projeto, editar: args.includes('--editar'), aprovar })
   servidor.on('error', e => {
     console.error(e.code === 'EADDRINUSE' ? `A porta ${porta} está ocupada. A Ágora já está aberta? Outra porta: GMK_AGORA_PORT.` : e.message)
@@ -356,10 +359,19 @@ export function agora(args) {
   servidor.on('listening', () => {
     try { configurar(projeto, porta, true, { aprovar, espera: Number(process.env.GMK_AGORA_ESPERA) || 60 }) }
     catch (e) { console.error('Não alterei .claude/settings.local.json: ' + e.message); process.exit(1) }
+    let msgOtel = ''
+    if (otel) {
+      const r = servirOtel(portaOtel, { projeto })
+      r.on('error', e => console.error('Receptor OpenTelemetry não iniciou: ' + e.message))
+      const c = configurarOtel(projeto, portaOtel, true)
+      msgOtel = c === 'ok'
+        ? `\nModo --otel: o Claude Code desta pasta passa a informar custo e tokens reais para a Ágora (porta ${portaOtel}). Vale para sessões novas.`
+        : `\nModo --otel: não mexi na telemetria porque esta pasta já tem outra configurada (${c.replace('conflito: ', '')}).`
+    }
     console.log(`Ágora em http://127.0.0.1:${porta}
 Observando: ${projeto}
 Abra uma sessão nova do Claude Code nessa pasta.
-Converse com o Claude e abra o grafo de práticas pela própria Ágora.${aprovar ? '\nModo --aprovar: pedidos de permissão (Bash, leitura e busca) aparecem na Ágora; sem resposta em ' + (Number(process.env.GMK_AGORA_ESPERA) || 60) + ' s, o terminal pergunta como sempre.' : ''}${args.includes('--editar') ? '\nModo --editar: o Claude da Ágora pode editar arquivos sem perguntar.' : ''}
+Converse com o Claude e abra o grafo de práticas pela própria Ágora.${aprovar ? '\nModo --aprovar: pedidos de permissão (Bash, leitura e busca) aparecem na Ágora; sem resposta em ' + (Number(process.env.GMK_AGORA_ESPERA) || 60) + ' s, o terminal pergunta como sempre.' : ''}${msgOtel}${args.includes('--editar') ? '\nModo --editar: o Claude da Ágora pode editar arquivos sem perguntar.' : ''}
 Ctrl+C fecha a Ágora. Para remover os hooks: gmk-kit agora --desligar`)
   })
 }

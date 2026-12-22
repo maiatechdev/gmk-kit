@@ -6,6 +6,8 @@ import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { lerRegistro } from './registro.mjs'
+import { lerOutras } from './outras.mjs'
+import { lerOtel } from './otel.mjs'
 
 const aqui = dirname(fileURLToPath(import.meta.url))
 const PRECOS = JSON.parse(readFileSync(join(aqui, 'precos.json'), 'utf8'))
@@ -204,6 +206,30 @@ function atribuir(entradas, projeto, agora) {
   return { sugestoes: sugerirModelos(doMes), agentes: { dia: lista(periodos.dia), semana: lista(periodos.semana), mes: lista(periodos.mes) }, tarefas: tarefas.slice(0, 15), sessoes, alertas, registro: reg.length > 0 }
 }
 
+
+// Custo e tokens informados pelo próprio Claude Code (receptor --otel). Null quando nunca recebemos nada.
+export function resumirOtel(linhas, agora = new Date()) {
+  if (!linhas?.length) return null
+  const d0 = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).getTime()
+  const ini = { dia: d0, semana: segunda(new Date(d0)).getTime(), mes: new Date(agora.getFullYear(), agora.getMonth(), 1).getTime() }
+  const novo = () => ({ custo: 0, tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, agentes: {}, modelos: {} })
+  const out = { dia: novo(), semana: novo(), mes: novo(), ultimo: 0 }
+  for (const l of linhas) {
+    if (l.t > out.ultimo) out.ultimo = l.t
+    for (const p of ['dia', 'semana', 'mes']) {
+      if (l.t < ini[p]) continue
+      const b = out[p]
+      if (l.k === 'custo') {
+        b.custo += l.v
+        const ag = l.agente || 'principal'
+        b.agentes[ag] = (b.agentes[ag] ?? 0) + l.v
+        if (l.modelo) b.modelos[l.modelo] = (b.modelos[l.modelo] ?? 0) + l.v
+      } else if (l.tipo in b.tokens) b.tokens[l.tipo] += l.v
+    }
+  }
+  return out
+}
+
 export async function calcularUso({ projeto, escopo = 'projeto', agora = new Date() }) {
   const raiz = raizClaude()
   let pastas
@@ -253,6 +279,8 @@ export async function calcularUso({ projeto, escopo = 'projeto', agora = new Dat
     precos: { fonte: PRECOS.fonte, consultado_em: PRECOS['consultado_em'], referenciaKit: refK, entradaPorMilhao: refPreco },
     dias: serie(dias, 30, 'dia'), semanas: serie(semanas, 12, 'semana'), meses: serie(meses, 12, 'mes'),
     ...atribuir([...vistos.values()], projeto, agora),
+    outras: await lerOutras({ projeto, escopo, agora }).catch(() => []),
+    otel: resumirOtel(lerOtel(projeto), agora),
   }
 }
 

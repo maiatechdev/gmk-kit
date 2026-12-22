@@ -63,8 +63,8 @@ function quem(){
  const SG=D.sugestoes||[];
  h+='<h2>Sugestão de modelo · este mês</h2>';
  if(!SG.length)h+='<div class="vazio">Nada a sugerir por enquanto. Aparece quando um agente leve estiver rodando num modelo caro.</div>';
- else h+=`<table class="ag nw"><tr><th>Agente</th><th>Hoje</th><th>Sugestão</th><th>Gasto no mês</th><th>Com a sugestão</th><th>Economia</th></tr>${SG.map(g=>`<tr><td>${esc(nomeAg(g.papel))}</td><td>${esc(g.atual)}</td><td>${esc(g.alt)}${g.nivel==='leve'?'':' · avaliar'}</td><td>${usd(g.custo)}</td><td>${usd(g.custoAlt)}</td><td style="color:#3f9d78;font-weight:600">${usd(g.economia)}</td></tr>`).join('')}</table>`+
-  `<p class="nota"><b>Como ler.</b> Compara os mesmos tokens do mês no preço do modelo um degrau abaixo. Não mede qualidade: "avaliar" é trabalho que costuma pedir mais raciocínio, teste numa tarefa antes. Para trocar, coloque <b>model: sonnet</b> (ou opus, haiku) no cabeçalho do arquivo do agente; sem isso, ele usa o mesmo modelo da sessão.</p>`;
+ else h+=`<table class="ag nw"><tr><th>Agente</th><th>Hoje</th><th>Sugestão</th><th>No mês</th><th>Com troca</th><th>Economia</th></tr>${SG.map(g=>`<tr><td>${esc(nomeAg(g.papel))}</td><td>${esc(g.atual)}</td><td>${esc(g.alt)}${g.nivel==='leve'?'':'*'}</td><td>${usd(g.custo)}</td><td>${usd(g.custoAlt)}</td><td style="color:#3f9d78;font-weight:600">${usd(g.economia)}</td></tr>`).join('')}</table>`+
+  `<p class="nota"><b>Como ler.</b> Compara os mesmos tokens do mês no preço do modelo um degrau abaixo. Não mede qualidade: o asterisco (*) marca trabalho que costuma pedir mais raciocínio, teste numa tarefa antes. Para trocar, coloque <b>model: sonnet</b> (ou opus, haiku) no cabeçalho do arquivo do agente; sem isso, ele usa o mesmo modelo da sessão.</p>`;
  h+='<h2>Tarefas mais caras · 30 dias</h2>';
  if(!D.tarefas.length)h+='<div class="vazio">Ainda sem tarefas registradas. Com a Ágora aberta, cada pedido seu vira uma tarefa e aparece aqui com o custo.</div>';
  else h+=`<table class="ag"><tr><th>Pedido</th><th>Quando</th><th>Duração</th><th>Quem trabalhou</th><th>Valor</th></tr>${D.tarefas.map(t=>`<tr><td title="${esc(t.label)}">${esc(t.label)}</td><td>${quando(t.t)}</td><td>${dur(t.duracao)}</td><td style="text-align:left">${t.por.map(x=>esc(nomeAg(x.papel))+' '+usd(x.custo)).join(' · ')}</td><td>${usd(t.custo)}</td></tr>`).join('')}</table>`+
@@ -79,6 +79,21 @@ function quem(){
  if(!D.alertas.length)h+='<div class="vazio">Nenhum alerta até agora. Ele avisa quando algo se repete sem avançar.</div>';
  else h+=`<table class="ag"><tr><th>Quando</th><th>Tipo</th><th>Aviso</th></tr>${D.alertas.map(a=>`<tr><td>${quando(a.t)}</td><td style="text-align:left">${a.tipo==='falha'?'falha repetida':a.tipo==='contexto'?'contexto grande':'repetição'}</td><td style="text-align:left">${esc(a.texto)}</td></tr>`).join('')}</table>`;
  return h}
+function otel(){
+ const O=D.otel;
+ if(!O)return `<h2>Custo informado pelo Claude Code</h2><p class="nota">Ainda sem dados. Abra a Ágora com <code>--otel</code> e inicie uma sessão nova: o Claude Code passa a informar o custo real de cada resposta, em vez de a Ágora estimar.</p>`;
+ const b=O[per],nome=per==='dia'?'hoje':per==='semana'?'esta semana':'este mês',t=b.tokens;
+ const ags=Object.entries(b.agentes).sort((x,y)=>y[1]-x[1]).slice(0,8);
+ const est=(D[per==='dia'?'dias':per==='semana'?'semanas':'meses']||[]).at(-1);
+ const cmp=est&&est.total>0?` A estimativa da Ágora para o mesmo período é ${usd(est.total)}.`:'';
+ return `<h2>Custo informado pelo Claude Code · ${nome}</h2><div class="cards"><div class="c"><small>Custo real</small><b>${usd(b.custo)}</b></div><div class="c"><small>Entrada</small><b>${tok(t.input)}</b></div><div class="c"><small>Saída</small><b>${tok(t.output)}</b></div><div class="c"><small>Cache lido</small><b>${tok(t.cacheRead)}</b></div></div>`+
+  (ags.length?`<table class="ag nw"><tr><th>Agente</th><th>Custo</th></tr>${ags.map(([a,v])=>`<tr><td>${esc(NOME_AG[a]||a.charAt(0).toUpperCase()+a.slice(1))}</td><td>${usd(v)}</td></tr>`).join('')}</table>`:'')+
+  `<p class="nota">Valores enviados pelo próprio Claude Code, só números. Última atualização às ${new Date(O.ultimo).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}.${cmp}</p>`}
+function outras(){
+ const O=D.outras||[];if(!O.length)return'';
+ const nome=per==='dia'?'hoje':per==='semana'?'esta semana':'este mês';
+ return `<h2>Outras ferramentas · ${nome}</h2><table class="ag nw"><tr><th>Ferramenta</th><th>Entrada</th><th>Do cache</th><th>Saída</th><th>Total</th><th>Respostas</th></tr>${O.map(f=>{const b=f[per];return `<tr><td>${esc(f.nome)}</td><td>${tok(b.i)}</td><td>${tok(b.c)}</td><td>${tok(b.o)}</td><td>${tok(b.i+b.c+b.o)}</td><td>${n(b.msgs)}</td></tr>`}).join('')}</table>`+
+  `<p class="nota">Lemos só os números dos registros locais do Codex CLI e do Gemini CLI (tokens, data e pasta do projeto), nunca o texto. Não mostramos valor em dinheiro porque a tabela de preços da Ágora é só do Claude. Para o Gemini, a saída inclui o raciocínio. ${D.escopo==='tudo'?'Todos os projetos.':'Só sessões desta pasta.'}</p>`}
 const lista=()=>D[per==='dia'?'dias':per==='semana'?'semanas':'meses'];
 function render(){
  if(!D)return;const L=lista(),cur=L[L.length-1],hoje=D.dias[D.dias.length-1],sem=D.semanas[D.semanas.length-1],mes=D.meses[D.meses.length-1];
@@ -94,6 +109,8 @@ function render(){
   `<div class="c"><small>Trabalho em subagentes</small><b>${(()=>{const x=cur.tokens?cur.subTok/cur.tokens*100:0;return x>0&&x<1?'<1':Math.round(x)})()}%</b><span>dos tokens do período rodaram em contexto separado, sem inflar a conversa principal</span></div></div>`;
  h+=`<p class="nota"><b>Como lemos isso.</b> O valor "medido" vem dos números de uso gravados pelo Claude Code, vezes a tabela de preços da API (${esc(D.precos.consultado_em)}). A economia do cache é exata para esse uso. A do kit é uma estimativa: a cada consulta, contamos quanto o agente teria carregado se lesse todas as lições aprovadas, menos o que o grafo devolveu (1 token ≈ 4 caracteres), valorado a US$ ${D.precos.entradaPorMilhao}/milhão de entrada (${esc(D.precos.referenciaKit||'modelo padrão')}). Não dá para medir o que não aconteceu, então trate como ordem de grandeza.</p>`;
  h+=quem();
+ h+=otel();
+ h+=outras();
  h+=ctx();
  const ms=Object.entries(cur.modelos).sort((a,b)=>b[1].custo-a[1].custo||b[1].tok-a[1].tok);
  h+=`<h2>Por modelo · ${per==='dia'?'hoje':per==='semana'?'esta semana':'este mês'}</h2>`+(ms.length?`<table><tr><th>Modelo</th><th>Mensagens</th><th>Tokens</th><th>Valor</th></tr>${ms.map(([m,v])=>`<tr><td>${esc(m)}</td><td>${n(v.msgs)}</td><td>${tok(v.tok)}</td><td>${v.custo?usd(v.custo):'sem preço'}</td></tr>`).join('')}</table>`:'<div class="vazio">Nenhum uso neste período.</div>');
