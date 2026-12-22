@@ -5,6 +5,8 @@ import { createServer } from 'node:http'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { calcularUso, medirContexto } from './gastos.mjs'
+import { Detector, checarContexto } from './desperdicio.mjs'
+import { abrirRegistro } from './registro.mjs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -63,12 +65,41 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
   let agenteChat = 'claude'
   let fim = 0
   const sessoesChat = new Set()
+  const registro = abrirRegistro(projeto)
+  const detector = new Detector()
+  const vistasCtx = new Map()
+  const ultimoAviso = new Map()
+  let timerCtx = null
+  const limiteCtx = Number(process.env.GMK_AGORA_CONTEXTO_MAX) || 150000
 
   const emitir = evento => {
     const linha = `data: ${JSON.stringify({ ...evento, n: ++n, inicio, hora: Date.now() })}\n\n`
     historico.push(linha)
     if (historico.length > 500) historico.shift()
     for (const o of ouvintes) o.write(linha)
+  }
+  // Avisos de desperdício: no máximo um de cada tipo a cada 30 s, para não virar ruído.
+  const avisar = lista => {
+    for (const a of lista) {
+      registro.alerta(a)
+      if (Date.now() - (ultimoAviso.get(a.tipo) ?? 0) < 30000) continue
+      ultimoAviso.set(a.tipo, Date.now())
+      emitir(a)
+    }
+  }
+  const checarCtx = async () => {
+    try {
+      const uso = await calcularUso({ projeto, escopo: 'projeto' })
+      avisar(checarContexto(uso.sessoes ?? [], { limite: limiteCtx, vistas: vistasCtx }))
+    } catch { /* medir é opcional */ }
+  }
+  // O detector e o registro só olham o que o hook já mandou; nunca atrapalham o evento.
+  const observar = e => {
+    try {
+      registro.observar(e)
+      avisar(detector.observar(e))
+      if (e.ev === 'Stop') { clearTimeout(timerCtx); timerCtx = setTimeout(checarCtx, 3000); timerCtx.unref?.() }
+    } catch { /* ignora */ }
   }
   const chat = (de, texto, agente = agenteChat) => emitir({ ev: 'Chat', de, texto, agente })
   const ocupado = ocupado => emitir({ ev: 'Chat', de: 'estado', ocupado })
@@ -202,7 +233,7 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
       return corpo(req, res, e => {
         // Eventos da sessão do chat são do agente com quem a pessoa está falando.
         if ((filho || Date.now() - fim < 4000) && sessoesChat.has(e.sessao) && e.agente === 'claude') e.agente = agenteChat
-        emitir(e); res.writeHead(204).end()
+        emitir(e); observar(e); res.writeHead(204).end()
       })
     }
     // Conversa e controle: só a própria página (Origin igual ao Host) e com o token desta execução.

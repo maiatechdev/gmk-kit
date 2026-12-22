@@ -183,6 +183,14 @@ No painel Gastos, a seção **Orçamento** tem um limite para o dia e outro para
 
 A seção **Contexto do kit** mostra quanto cada peça pesa: a carga fixa por sessão (nome e descrição de cada agente e skill, que o Claude Code lista ao abrir), o tamanho de cada ficha quando o agente é chamado e quanto o grafo devolve por consulta em comparação com colar todas as lições aprovadas. É uma estimativa por tamanho de arquivo (1 token ≈ 4 caracteres) e serve para achar o que enxugar: comece pelas peças do topo da tabela.
 
+#### Custo por agente e por tarefa
+
+O painel **Gastos** mostra quem gastou: uma tabela por agente (Logos, o Claude principal, e cada filósofo chamado como subagente, com chamadas, mensagens, tokens e valor), as **tarefas mais caras** dos últimos 30 dias (cada pedido seu vira uma tarefa, com o valor somado e a divisão entre os agentes) e as sessões recentes com o tamanho do contexto. Para ligar a conversa de um subagente ao nome dele, a Ágora guarda um registro local em `.gmk/agora/registro.jsonl` (nomes, horários e o começo do pedido, com senhas e chaves mascaradas). O arquivo fica só no seu computador e `.gmk/agora/.gitignore` o mantém fora do git. Subagentes que rodaram antes da Ágora abrir aparecem como "Subagente (não identificado)".
+
+#### Detector de desperdício
+
+Com a Ágora aberta, ela avisa no escritório (faixa no topo, linha no chat e fala do agente) quando algo se repete sem avançar: o mesmo arquivo ou busca lido 4 vezes em 10 minutos, o mesmo comando rodado 4 vezes sem editar nada no meio, a mesma ferramenta falhando 3 vezes, ou uma conversa passando de 150 mil tokens de contexto (ajuste com `GMK_AGORA_CONTEXTO_MAX`). Cada aviso aparece uma vez por janela e fica listado no painel Gastos, em "Alertas de desperdício". O detector só olha o nome da ferramenta e o alvo que o hook já envia, não lê conversa e não gasta token.
+
 ### O fluxo de uma tarefa
 
 1. Você pede no Claude Code, e a sessão principal chama o agente.

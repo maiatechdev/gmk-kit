@@ -275,6 +275,12 @@ function avisa({nv,nome,gasto,lim}){
  const txt=nv>=100?`Orçamento ${nome} ultrapassado: ${dinheiro(gasto)} de ${dinheiro(lim)}.`:`Orçamento ${nome} em ${Math.round(gasto/lim*100)}%: ${dinheiro(gasto)} de ${dinheiro(lim)}.`;
  $('#altxt').textContent=txt;$('#alerta').className='on w'+nv;
  line('Sala',nv>=100?'#cf7480':'#e0b15a',txt);say(by('claude'),nv>=100?'Passamos do limite. Vale rever o ritmo.':'Estamos chegando no limite do orçamento.',false)}
+// aviso de desperdício vindo do servidor (repetição, falha repetida, contexto grande); só se for recente
+function avisaDesp(e){
+ if(!(e.hora>Date.now()-60000))return;
+ const nv=e.nivel>=2?100:80;$('#altxt').textContent=e.texto;$('#alerta').className='on w'+nv;
+ line('Sala',nv>=100?'#cf7480':'#e0b15a',e.texto);
+ const a=by(e.agente)||by('claude');say(a,e.tipo==='contexto'?'A conversa está pesada. Vale compactar.':e.tipo==='falha'?'Isso não está funcionando. Vou mudar de abordagem.':'Estou repetindo uma busca. Já deveria ter isso em mãos.',false)}
 async function checaOrc(){
  const o=lerOrc();if(!o)return;
  let D;try{const r=await fetch('/uso.json?escopo='+(o.e==='tudo'?'tudo':'projeto'));if(!r.ok)return;D=await r.json()}catch{return}
@@ -307,6 +313,7 @@ function ligar(){
  function on(e){
   wake();
   if(e.inicio!==boot){boot=e.inicio;last=0}if(e.n<=last)return;last=e.n;
+  if(e.ev==='Alerta'){avisaDesp(e);return}
   if(e.ev==='Chat'){const c=by('claude');
    const ag=by(e.agente)||c;
    if(e.de==='estado'){$('#send').disabled=e.ocupado;$('#stop').style.display=e.ocupado?'inline-block':'none';ag.status=e.ocupado?'pensando':'livre'}

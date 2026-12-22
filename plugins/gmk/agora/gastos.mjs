@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
+import { lerRegistro } from './registro.mjs'
 
 const aqui = dirname(fileURLToPath(import.meta.url))
 const PRECOS = JSON.parse(readFileSync(join(aqui, 'precos.json'), 'utf8'))
@@ -37,6 +38,9 @@ async function lerArquivo(arq) {
   const antigo = cache.get(arq)
   if (antigo?.sig === sig) return antigo.itens
   const mapa = new Map()
+  // Transcrições de subagentes ficam em <sessão>/subagents/agent-<id>.jsonl
+  const doNome = /agent-([^\\/]+)\.jsonl$/.exec(arq)?.[1] ?? ''
+  const doCaminho = /([0-9a-f]{8}-[0-9a-f-]{27})[\\/]subagents[\\/]/i.exec(arq)?.[1] ?? ''
   const rl = createInterface({ input: createReadStream(arq, { encoding: 'utf8' }), crlfDelay: Infinity })
   for await (const l of rl) {
     if (!l.includes('"usage"')) continue
@@ -49,7 +53,7 @@ async function lerArquivo(arq) {
     const w1 = u.cache_creation?.ephemeral_1h_input_tokens ?? 0
     const w5 = u.cache_creation?.ephemeral_5m_input_tokens ?? Math.max(0, (u.cache_creation_input_tokens ?? 0) - w1)
     mapa.set((o.message.id ?? o.uuid) + ':' + (o.requestId ?? ''), {
-      t, modelo: o.message.model, sessao: String(o.sessionId ?? ''), sub: !!o.isSidechain,
+      t, modelo: o.message.model, sessao: String(o.sessionId ?? doCaminho), sub: !!o.isSidechain || !!doNome, ag: String(o.agentId ?? doNome),
       i: u.input_tokens ?? 0, o: u.output_tokens ?? 0, w5, w1, r: u.cache_read_input_tokens ?? 0,
     })
   }
@@ -65,6 +69,11 @@ function preco(e) {
   return PRECOS.modelos[k]
 }
 
+function valor(e) {
+  const p = preco(e)
+  if (!p) return 0
+  return (e.i * p[0] + e.o * p[1] + e.w5 * p[2] + e.w1 * p[3] + e.r * p[4]) / 1e6
+}
 const dia = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const segunda = d => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x }
 const vazio = k => ({ k, custo: { i: 0, o: 0, w: 0, r: 0 }, tok: { i: 0, o: 0, w: 0, r: 0 }, msgs: 0, sessoes: new Set(), subTok: 0, eco: 0, semPreco: 0, modelos: {} })
@@ -98,6 +107,64 @@ function lerKit(projeto) {
     } catch { /* linha inválida */ }
   }
   return porDia
+}
+
+// ---- Quem gastou: por agente, por tarefa e por sessão ----
+// Usa só números das conversas e o registro local (.gmk/agora/registro.jsonl).
+function atribuir(entradas, projeto, agora) {
+  const reg = lerRegistro(projeto)
+  const papelDoId = new Map(), chamadas = []
+  for (const r of reg) if (r.k === 'chamada' && r.id) { papelDoId.set(r.id, r.papel); chamadas.push(r) }
+  // transcrição e hook podem ter ids que diferem só no prefixo "agent-"; aceita os dois
+  const papelDe = e => !e.sub ? 'claude' : (papelDoId.get(e.ag) ?? papelDoId.get(e.ag.replace(/^agent-/, '')) ?? 'sub')
+
+  const hoje = dia(agora), sem = dia(segunda(agora)), mes = hoje.slice(0, 7)
+  const periodos = { dia: new Map(), semana: new Map(), mes: new Map() }
+  const soma = (mapa, papel, e, c) => {
+    const x = mapa.get(papel) ?? mapa.set(papel, { papel, tokens: 0, custo: 0, msgs: 0, chamadas: 0 }).get(papel)
+    x.tokens += e.i + e.o + e.w5 + e.w1 + e.r; x.custo += c; x.msgs++
+  }
+  const porSessao = new Map(), porPrefixo = new Map()
+  for (const e of entradas) {
+    const c = valor(e), papel = papelDe(e), d = new Date(e.t), dk = dia(d)
+    if (dk === hoje) soma(periodos.dia, papel, e, c)
+    if (dia(segunda(d)) === sem) soma(periodos.semana, papel, e, c)
+    if (dk.slice(0, 7) === mes) soma(periodos.mes, papel, e, c)
+    const pre = e.sessao.slice(0, 8)
+    if (pre) { const l = porPrefixo.get(pre) ?? porPrefixo.set(pre, []).get(pre); l.push({ t: e.t, c, papel, tok: e.i + e.o + e.w5 + e.w1 + e.r }) }
+    if (e.sessao) {
+      const s = porSessao.get(e.sessao) ?? porSessao.set(e.sessao, { id: e.sessao, t: 0, contexto: 0, ctxT: 0, msgs: 0, custo: 0 }).get(e.sessao)
+      s.msgs++; s.custo += c; if (e.t > s.t) s.t = e.t
+      if (!e.sub && e.t >= s.ctxT) { s.ctxT = e.t; s.contexto = e.i + e.w5 + e.w1 + e.r }
+    }
+  }
+  for (const r of chamadas) {
+    const d = new Date(r.t), dk = dia(d)
+    if (dk === hoje) periodos.dia.get(r.papel) && periodos.dia.get(r.papel).chamadas++
+    if (dia(segunda(d)) === sem) periodos.semana.get(r.papel) && periodos.semana.get(r.papel).chamadas++
+    if (dk.slice(0, 7) === mes) periodos.mes.get(r.papel) && periodos.mes.get(r.papel).chamadas++
+  }
+  const lista = m => [...m.values()].sort((a, b) => b.custo - a.custo)
+
+  const tarefas = []
+  const corte = agora.getTime() - 30 * 864e5
+  for (const r of reg) {
+    if (r.k !== 'tarefa' || r.t1 < corte) continue
+    let custo = 0, tokens = 0, msgs = 0
+    const por = new Map()
+    for (const x of porPrefixo.get(String(r.sessao).slice(0, 8)) ?? []) {
+      if (x.t < r.t0 - 2000 || x.t > r.t1 + 8000) continue
+      custo += x.c; tokens += x.tok; msgs++
+      por.set(x.papel, (por.get(x.papel) ?? 0) + x.c)
+    }
+    if (!msgs) continue
+    tarefas.push({ sessao: r.sessao, t: r.t0, duracao: r.t1 - r.t0, label: r.label || '(sem texto)', custo, tokens, msgs, papeis: r.papeis ?? [], por: [...por.entries()].map(([papel, c]) => ({ papel, custo: c })).sort((a, b) => b.custo - a.custo).slice(0, 4) })
+  }
+  tarefas.sort((a, b) => b.custo - a.custo)
+
+  const sessoes = [...porSessao.values()].sort((a, b) => b.t - a.t).slice(0, 8).map(({ ctxT, ...s }) => s)
+  const alertas = reg.filter(r => r.k === 'alerta').slice(-20).reverse()
+  return { agentes: { dia: lista(periodos.dia), semana: lista(periodos.semana), mes: lista(periodos.mes) }, tarefas: tarefas.slice(0, 15), sessoes, alertas, registro: reg.length > 0 }
 }
 
 export async function calcularUso({ projeto, escopo = 'projeto', agora = new Date() }) {
@@ -148,6 +215,7 @@ export async function calcularUso({ projeto, escopo = 'projeto', agora = new Dat
     gerado: agora.toISOString(), escopo, projeto: resolve(projeto), arquivos: arquivos.length, mensagens: vistos.size,
     precos: { fonte: PRECOS.fonte, consultado_em: PRECOS['consultado_em'], referenciaKit: refK, entradaPorMilhao: refPreco },
     dias: serie(dias, 30, 'dia'), semanas: serie(semanas, 12, 'semana'), meses: serie(meses, 12, 'mes'),
+    ...atribuir([...vistos.values()], projeto, agora),
   }
 }
 

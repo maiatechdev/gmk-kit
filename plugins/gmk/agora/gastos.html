@@ -14,6 +14,7 @@ table{width:100%;border-collapse:collapse;background:var(--card);border-radius:1
 .orc{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:8px}.ot{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}.ot b{font:700 14px Inter,system-ui,Segoe UI,sans-serif}.ot span{flex:1;color:var(--muted);font-size:12.5px;min-width:140px}.ot label{color:var(--muted);font-size:12.5px}.ot input{width:92px}
 .trilho{position:relative;height:10px;border-radius:99px;background:var(--line);overflow:visible}.trilho i{display:block;height:100%;border-radius:99px;background:#5fc4b8}.trilho i.a{background:#e0b15a}.trilho i.e{background:#cf7480}.trilho u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--muted);opacity:.55;text-decoration:none}
 .aviso{font-size:12.5px;margin-top:6px}.aviso.a{color:#b9852a}.aviso.e{color:#cf7480}:root:not(.light) .aviso.a{color:#e0b15a}
+.ag td+td{white-space:nowrap}.ag td[style*="text-align:left"]{white-space:normal}.ag td:first-child{overflow-wrap:anywhere}.ag th:nth-child(n+2){white-space:nowrap}
 .barra{display:inline-block;height:8px;border-radius:99px;background:#6aa9cf;vertical-align:middle}.ctx th:nth-child(2),.ctx td:nth-child(2){text-align:left}.ctx td:nth-child(2){color:var(--muted)}
 </style></head><body>
 <div class="bar"><h1>Gastos de tokens</h1><span class="sp"></span>
@@ -48,6 +49,31 @@ function ctx(){
  return `<h2>Contexto do kit</h2><div class="cards"><div class="c"><small>Carga fixa por sessão</small><b>${tok(fixo)}</b><span>tokens de nomes e descrições dos ${I.length} itens que o Claude Code lista ao abrir uma sessão</span></div><div class="c"><small>Ao chamar um agente</small><b>${tok(media)}</b><span>tokens em média${maior?`; a mais pesada é ${esc(maior.rotulo)}, com ${tok(maior.demanda)}`:''}. Só entra quando o agente é chamado.</span></div>${lic}</div>`+
  `<table class="ctx" style="margin-top:10px"><tr><th>Peça</th><th>Tipo</th><th>Sempre</th><th>Ao chamar</th><th></th></tr>${linhas}</table>`+
  `<p class="nota"><b>Como lemos isso.</b> Medimos o tamanho dos arquivos do kit (${C.origem==='projeto'?'instalados nesta pasta':'do pacote da Ágora'}), com ${esc(C.aproximacao)}, então é uma estimativa. "Sempre" é o que fica no contexto de toda sessão; "Ao chamar" é o corpo da peça, que só entra quando ela é usada. Skills podem ter arquivos extras que não estão contados. Para enxugar, comece pelas peças do topo da tabela.</p>`}
+const NOME_AG={claude:'Logos (orquestrador)',analista:'Sócrates',pm:'Platão',po:'Aristóteles',sm:'Zenão',arquiteto:'Pitágoras',ux:'Epicuro',dados:'Kepler',dev:'Arquimedes',qa:'Galileu',devops:'Heráclito',sub:'Subagente (não identificado)'};
+const nomeAg=p=>NOME_AG[p]||p;
+const quando=t=>{const d=new Date(t);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
+const dur=ms=>ms<6e4?Math.max(1,Math.round(ms/1e3))+' s':Math.round(ms/6e4)+' min';
+function quem(){
+ if(!D.agentes)return'';
+ const A=D.agentes[per],tot=A.reduce((t,a)=>t+a.custo,0),nome=per==='dia'?'hoje':per==='semana'?'esta semana':'este mês';
+ let h=`<h2>Por agente · ${nome}</h2>`;
+ if(!A.length)h+='<div class="vazio">Nenhum uso neste período.</div>';
+ else h+=`<table class="ag"><tr><th>Agente</th><th>Chamadas</th><th>Mensagens</th><th>Tokens</th><th>Valor</th><th></th></tr>${A.map(a=>`<tr><td>${esc(nomeAg(a.papel))}</td><td>${a.papel==='claude'?'—':n(a.chamadas)}</td><td>${n(a.msgs)}</td><td>${tok(a.tokens)}</td><td>${usd(a.custo)}</td><td style="text-align:left;width:22%"><span class="barra" style="width:${Math.max(2,tot?a.custo/tot*100:0)}%" title="${tot?Math.round(a.custo/tot*100):0}% do valor"></span></td></tr>`).join('')}</table>`+
+  `<p class="nota">O Logos é o Claude principal. Cada agente é o subagente que ele chamou; a Ágora liga a conversa do subagente ao nome dele pelo registro das chamadas. "Subagente (não identificado)" são mensagens de subagentes que rodaram antes da Ágora estar aberta.</p>`;
+ h+='<h2>Tarefas mais caras · 30 dias</h2>';
+ if(!D.tarefas.length)h+='<div class="vazio">Ainda sem tarefas registradas. Com a Ágora aberta, cada pedido seu vira uma tarefa e aparece aqui com o custo.</div>';
+ else h+=`<table class="ag"><tr><th>Pedido</th><th>Quando</th><th>Duração</th><th>Quem trabalhou</th><th>Valor</th></tr>${D.tarefas.map(t=>`<tr><td title="${esc(t.label)}">${esc(t.label)}</td><td>${quando(t.t)}</td><td>${dur(t.duracao)}</td><td style="text-align:left">${t.por.map(x=>esc(nomeAg(x.papel))+' '+usd(x.custo)).join(' · ')}</td><td>${usd(t.custo)}</td></tr>`).join('')}</table>`+
+  `<p class="nota">O texto de cada tarefa é o começo do seu pedido (com senhas e chaves mascaradas), guardado só no seu computador em .gmk/agora/registro.jsonl, que fica fora do git. O valor soma tudo que o Claude gastou entre o pedido e a resposta final.</p>`;
+ h+='<h2>Sessões e contexto</h2>';
+ if(!D.sessoes.length)h+='<div class="vazio">Nenhuma sessão neste projeto.</div>';
+ else{const lim=150000;h+=`<table class="ag"><tr><th>Sessão</th><th>Última atividade</th><th>Mensagens</th><th>Contexto agora</th><th>Valor</th></tr>${D.sessoes.map(s=>`<tr><td>${esc(s.id.slice(0,8))}</td><td>${quando(s.t)}</td><td>${n(s.msgs)}</td><td style="${s.contexto>=lim?'color:#cf7480;font-weight:600':''}">${tok(s.contexto)}${s.contexto>=lim?' · pesado':''}</td><td>${usd(s.custo)}</td></tr>`).join('')}</table>`+
+  `<p class="nota">"Contexto agora" é o tamanho da conversa na última resposta do Claude principal. A cada resposta ele relê tudo isso (do cache, que sai mais barato). Acima de ${tok(lim)} vale rodar /compact ou abrir uma sessão nova.</p>`}
+ const m=D.meses[D.meses.length-1],entrada=m.tok.i+m.tok.w+m.tok.r;
+ if(entrada)h+=`<p class="nota"><b>Aproveitamento do cache no mês:</b> ${Math.round(m.tok.r/entrada*100)}% do que o Claude leu veio do cache.</p>`;
+ h+='<h2>Alertas de desperdício</h2>';
+ if(!D.alertas.length)h+='<div class="vazio">Nenhum alerta até agora. Ele avisa quando algo se repete sem avançar.</div>';
+ else h+=`<table class="ag"><tr><th>Quando</th><th>Tipo</th><th>Aviso</th></tr>${D.alertas.map(a=>`<tr><td>${quando(a.t)}</td><td style="text-align:left">${a.tipo==='falha'?'falha repetida':a.tipo==='contexto'?'contexto grande':'repetição'}</td><td style="text-align:left">${esc(a.texto)}</td></tr>`).join('')}</table>`;
+ return h}
 const lista=()=>D[per==='dia'?'dias':per==='semana'?'semanas':'meses'];
 function render(){
  if(!D)return;const L=lista(),cur=L[L.length-1],hoje=D.dias[D.dias.length-1],sem=D.semanas[D.semanas.length-1],mes=D.meses[D.meses.length-1];
@@ -62,6 +88,7 @@ function render(){
   `<div class="c eco"><small>Grafo de práticas do kit · estimado</small><b>${cur.kit.consultas?usd(cur.kit.valor):'sem dados'}</b><span>${cur.kit.consultas?`${n(cur.kit.consultas)} consultas, ~${tok(cur.kit.tokensEvitados)} tokens de contexto que não precisaram ser carregados`:'Ainda não houve consultas ao grafo neste período.'}</span></div>`+
   `<div class="c"><small>Trabalho em subagentes</small><b>${(()=>{const x=cur.tokens?cur.subTok/cur.tokens*100:0;return x>0&&x<1?'<1':Math.round(x)})()}%</b><span>dos tokens do período rodaram em contexto separado, sem inflar a conversa principal</span></div></div>`;
  h+=`<p class="nota"><b>Como lemos isso.</b> O valor "medido" vem dos números de uso gravados pelo Claude Code, vezes a tabela de preços da API (${esc(D.precos.consultado_em)}). A economia do cache é exata para esse uso. A do kit é uma estimativa: a cada consulta, contamos quanto o agente teria carregado se lesse todas as lições aprovadas, menos o que o grafo devolveu (1 token ≈ 4 caracteres), valorado a US$ ${D.precos.entradaPorMilhao}/milhão de entrada (${esc(D.precos.referenciaKit||'modelo padrão')}). Não dá para medir o que não aconteceu, então trate como ordem de grandeza.</p>`;
+ h+=quem();
  h+=ctx();
  const ms=Object.entries(cur.modelos).sort((a,b)=>b[1].custo-a[1].custo||b[1].tok-a[1].tok);
  h+=`<h2>Por modelo · ${per==='dia'?'hoje':per==='semana'?'esta semana':'este mês'}</h2>`+(ms.length?`<table><tr><th>Modelo</th><th>Mensagens</th><th>Tokens</th><th>Valor</th></tr>${ms.map(([m,v])=>`<tr><td>${esc(m)}</td><td>${n(v.msgs)}</td><td>${tok(v.tok)}</td><td>${v.custo?usd(v.custo):'sem preço'}</td></tr>`).join('')}</table>`:'<div class="vazio">Nenhum uso neste período.</div>');
