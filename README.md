@@ -145,7 +145,7 @@ No plugin do Claude Code, o script fica em `plugins/gmk/scripts/` de um clone de
 ## Ágora: o escritório dos agentes
 
 <p align="center">
-  <img src="assets/agora-fluxo.gif" alt="Demonstração: uma tarefa passa por Arquimedes, Galileu e Heráclito no escritório 3D, chega a Feito no kanban e, em seguida, o grafo de práticas mostra as lições de cada agente" width="100%">
+  <img src="assets/agora-fluxo.gif" alt="Demonstração: uma tarefa passa por Pitágoras, Arquimedes e Galileu no escritório 3D, com um pedido de permissão aprovado pela tela, seguida do quadro kanban, do painel Gastos e do grafo de práticas" width="100%">
 </p>
 
 Um escritório em 3D, no seu navegador, que mostra o que o Claude Code está fazendo: qual agente trabalha, em que arquivo ou comando, quem chamou quem e quando há um pedido de permissão esperando você. Pelo chat da própria Ágora você conversa com o Claude, e o botão **Grafo de práticas** abre a constelação sem sair da tela.
