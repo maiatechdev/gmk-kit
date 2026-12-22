@@ -1,5 +1,5 @@
 // Uso: grafo.mjs consultar <papel> [stack] | listar | aprovar <id> | aposentar <id> | compilar | interface [arquivo]
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -17,7 +17,13 @@ const nos = readdirSync(dir).filter(f => f.endsWith('.md')).sort().map(f => {
 const [cmd, arg, stack] = process.argv.slice(2)
 if (cmd === 'consultar') {
   const achados = nos.filter(n => n.status === 'aprovada' && n.papeis.includes(arg) && (!n.stack.length || n.stack.includes(stack))).slice(0, 10)
-  console.log(achados.map(n => `[${n.id}] ${n.corpo}`).join('\n\n') || 'Nenhuma regra aprovada para este papel.')
+  const saida = achados.map(n => `[${n.id}] ${n.corpo}`).join('\n\n') || 'Nenhuma regra aprovada para este papel.'
+  console.log(saida)
+  // Registro local (só números) para a Ágora estimar quanto contexto o grafo poupou. Nunca bloqueia a consulta.
+  try {
+    const todas = nos.filter(n => n.status === 'aprovada').map(n => `[${n.id}] ${n.corpo}`).join('\n\n')
+    appendFileSync(join(dir, '..', 'uso.jsonl'), JSON.stringify({ t: new Date().toISOString(), papel: arg, devolvidas: achados.length, devolvidos: Math.ceil(saida.length / 4), base: Math.ceil(todas.length / 4) }) + '\n')
+  } catch { /* sem permissão de escrita: segue sem registrar */ }
 } else if (cmd === 'listar') {
   for (const n of nos) console.log(`${n.id}  ${n.status.padEnd(10)} ${n.corpo.split('\n')[0].replace('# ', '')}`)
 } else if (cmd === 'aprovar' || cmd === 'aposentar') {

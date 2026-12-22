@@ -154,14 +154,25 @@ Um escritório em 3D, no seu navegador, que mostra o que o Claude Code está faz
 npx github:maiatechdev/gmk-kit agora caminho/do/projeto
 ```
 
-Abra http://127.0.0.1:4477 e inicie uma sessão nova do Claude Code na pasta. Os dez filósofos representam os agentes GMK; a sessão principal e os demais subagentes aparecem como Claude.
+Abra http://127.0.0.1:4477 e inicie uma sessão nova do Claude Code na pasta. Os dez filósofos representam os agentes GMK; a sessão principal e os demais subagentes aparecem como Logos, o orquestrador.
 
-- **Chat com os agentes:** a caixa de mensagem da Ágora executa o `claude` (modo `-p`) na pasta observada e mantém a mesma conversa entre as mensagens. Digite `@` para chamar um agente (`@Galileu revise o dashboard`) ou clique no nome dele na lista: ele responde com a voz da própria ficha e é ele quem se mexe no escritório. Sem menção, quem responde é o Claude. As respostas aparecem formatadas (tabelas, títulos, listas); scripts e comandos não entram na conversa, só uma descrição do que está sendo feito, na aba **Atividade**. A caixa de texto cresce conforme você escreve (Shift+Enter quebra a linha) e o painel pode ser alargado arrastando a borda ou pelo botão ⇔. É preciso ter o Claude Code instalado e logado; cada mensagem usa o seu plano ou a sua chave, como no terminal. O botão **Parar** interrompe a resposta.
+- **Chat com os agentes:** a caixa de mensagem da Ágora executa o `claude` (modo `-p`) na pasta observada e mantém a mesma conversa entre as mensagens. Digite `@` para chamar um agente (`@Galileu revise o dashboard`) ou clique no nome dele na lista: ele responde com a voz da própria ficha e é ele quem se mexe no escritório. Sem menção, quem responde é o Logos, o orquestrador (o próprio Claude), que fica no posto dele atrás da oficina. As respostas aparecem formatadas (tabelas, títulos, listas); scripts e comandos não entram na conversa, só uma descrição do que está sendo feito, na aba **Atividade**. A caixa de texto cresce conforme você escreve (Shift+Enter quebra a linha) e o painel pode ser alargado arrastando a borda ou pelo botão ⇔. É preciso ter o Claude Code instalado e logado; cada mensagem usa o seu plano ou a sua chave, como no terminal. O botão **Parar** interrompe a resposta.
 - **Permissões:** sem tela de terminal, o Claude do chat não consegue pedir autorização. Ferramentas que exigem permissão são negadas, então ele lê e responde, mas não edita nem roda comandos. Para liberar edição de arquivos no chat, inicie com `--editar` (usa `--permission-mode acceptEdits`). Aprovar pedidos pela tela ainda não existe; as sessões abertas no terminal continuam pedindo permissão no terminal.
 - **Grafo de práticas:** o botão no topo abre a constelação do projeto (lições aprovadas, agentes e stacks) em cima do escritório. Ela é gerada na hora a partir de `.gmk/knowledge/`.
-- Funciona com o Claude Code. Outras ferramentas ainda não enviam eventos. Em sessões abertas no terminal, os filósofos só aparecem quando o trabalho é feito por eles (`/gmk:...` ou subagentes GMK); trabalho do Claude sem agente aparece como Claude.
+- Funciona com o Claude Code. Outras ferramentas ainda não enviam eventos. Em sessões abertas no terminal, os filósofos só aparecem quando o trabalho é feito por eles (`/gmk:...` ou subagentes GMK); trabalho do Claude sem agente aparece como Logos.
 - O comando adiciona hooks assíncronos em `.claude/settings.local.json` e copia `gancho.mjs` para `.gmk/agora/`. Para remover os hooks: `npx github:maiatechdev/gmk-kit agora caminho/do/projeto --desligar`.
 - Tudo fica no seu computador. A Ágora só atende `127.0.0.1`; o chat exige um token gerado a cada execução e recusa pedidos vindos de outros sites. O hook envia nome da ferramenta, caminho, comando ou começo do pedido, sem o conteúdo de arquivos; senhas e tokens em formatos comuns são mascarados, mas a máscara não pega todos os casos.
+
+### Gastos de tokens e economia
+
+O botão **Gastos** abre um painel com o consumo por dia, semana e mês, em valor e em tokens, separado em entrada, saída e cache. Ele lê, no seu computador, os números de uso que o Claude Code grava em `~/.claude/projects` (só tokens, modelo e data, nunca o texto das conversas) e aplica a [tabela de preços da API](https://platform.claude.com/docs/en/about-claude/pricing), guardada em `plugins/gmk/agora/precos.json`. Dá para ver só o projeto observado ou todos, e informar a cotação do dólar para ver em reais.
+
+Em planos de assinatura você não paga por token, então o valor é o equivalente na API: serve para comparar períodos e medir ganho.
+
+A economia aparece em duas partes, e a diferença importa:
+
+- **Cache do Claude Code (medido):** quanto custaria ler de novo o contexto que veio do cache, menos o custo extra de gravá-lo. É exato para o uso registrado.
+- **Grafo de práticas (estimado):** a cada `grafo.mjs consultar`, o kit registra em `.gmk/uso.jsonl` quantos tokens o grafo devolveu e quantos haveria se o agente lesse todas as lições aprovadas. A diferença é o contexto que não precisou ser carregado. Não dá para medir o que não aconteceu; é uma ordem de grandeza e cresce com o tamanho da base de lições.
 
 ### O fluxo de uma tarefa
 

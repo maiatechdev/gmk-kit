@@ -4,6 +4,7 @@ import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
+import { calcularUso } from './gastos.mjs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -80,7 +81,7 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
     const estilo = 'Você está conversando pela Ágora, o escritório visual dos agentes. Responda em português, como um colega de equipe: em linguagem natural, direto e curto, contando o que achou e o que fez. Não cole scripts, comandos, saídas de terminal nem blocos de código a menos que a pessoa peça; esses detalhes ela vê no Claude Code.'
     const prompt = f
       ? `${estilo}\n\nNesta conversa você é ${f.nome} (${agente}). Siga a ficha abaixo.\n\n<ficha>\n${f.corpo}\n</ficha>\n\nMensagem da pessoa:\n${texto}`
-      : `${estilo}\n\nMensagem da pessoa:\n${texto}`
+      : `${estilo}\n\nNesta conversa você é o Logos, o orquestrador da equipe de agentes GMK: coordena os agentes e fala com a pessoa em nome do time.\n\nMensagem da pessoa:\n${texto}`
 
     const args = ['-p', '--output-format', 'stream-json', '--verbose']
     if (sessao) args.push('--resume', sessao)
@@ -161,6 +162,16 @@ export function servir(porta, { projeto = process.cwd(), editar = false } = {}) 
     if (req.method === 'GET' && rota === '/') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
       return res.end(readFileSync(join(aqui, 'agora.html'), 'utf8').replace('/*TOKEN*/', () => token))
+    }
+    if (req.method === 'GET' && rota === '/gastos') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+      return res.end(readFileSync(join(aqui, 'gastos.html')))
+    }
+    if (req.method === 'GET' && rota === '/uso.json') {
+      const escopo = new URL(req.url, 'http://x').searchParams.get('escopo') === 'tudo' ? 'tudo' : 'projeto'
+      return calcularUso({ projeto, escopo }).then(
+        d => { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(d)) },
+        () => res.writeHead(500).end())
     }
     if (req.method === 'GET' && rota === '/grafo') {
       try {

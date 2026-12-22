@@ -40,8 +40,15 @@ rug(-11.5,7,11,8.6,'#8fa36a');cyl(scene,1.8,2,.6,'#cfc4a8',-11.5,.3,7,20);cyl(sc
 for(const[x,z]of[[-16,3.6],[-16,10.4],[-7,10.4]]){cyl(scene,.2,.3,1.4,'#7a5a3a',x,.7,z,7);ball(scene,.95,'#6f8a4e',x,1.9,z,0);ball(scene,.65,'#86a35f',x+.5,2.4,z+.2,0);cyl(scene,.6,.45,.5,'#b5683f',x,.25,z)}
 // biblioteca
 rug(1,7.6,9,7,'#6e4a3f');for(let i=0;i<3;i++){const g=grp(scene,-2+i*3,0,10.8);box(g,2.6,2,.6,'#6e4527',0,1,0);for(let y=0;y<3;y++)for(let k=0;k<9;k++)box(g,.2,.45,.1,['#cf7480','#6aa9cf','#e0b15a','#86c795','#8d92cc'][(k+y+i)%5],-1.05+k*.26,.45+y*.6,-.32)}
-DESK.push([1,5.4]);DESK[10].screen={material:{color:{set(){}}}};
-box(scene,3.4,.15,1.3,'#8a5a34',1,.95,7);box(scene,.2,.9,1,'#6e4527',-.4,.45,7);box(scene,.2,.9,1,'#6e4527',2.4,.45,7);
+DESK.push([2.4,-10.9]);
+// posto do orquestrador (Logos): atrás da oficina, de frente para o time
+if(LIVE){rug(2.4,-10.5,7.4,3.6,'#c9a24a');rug(2.4,-10.5,7,3.2,'#6e2f3a');
+ const g=grp(scene,2.4,0,-9.7);g.rotation.y=Math.PI;box(g,3.4,.14,1.1,'#8a5a34',0,1,0);for(const s of[-1.55,1.55])box(g,.12,.95,.95,'#6e4527',s,.5,0);
+ const sc=[];for(const x of[-1,0,1])box(g,.8,.52,.06,'#141a2c',x,1.5,-.2),sc.push(box(g,.7,.42,.02,new T.MeshBasicMaterial({color:'#27325a'}),x,1.5,-.24));
+ DESK[10].screen={material:{color:{set(c){sc.forEach(m=>m.material.color.set(c))}}}};
+ box(scene,.9,1.5,.5,'#6e2f3a',2.4,.75,-12.2);box(scene,.7,.12,.5,'#e0b15a',2.4,1.55,-12.2);box(scene,1,2.3,.15,'#6e2f3a',2.4,1.15,-12.45);
+ for(const x of[-.9,5.7]){cyl(scene,.3,.4,1.1,'#cfc4a8',x,.55,-10.5);cyl(scene,.2,.28,.25,'#e0b15a',x,1.2,-10.5);ball(scene,.28,'#ff9a3c',x,1.55,-10.5)}
+ sign('Logos · orquestração',2.4,2.9,-12.3,3.8)}
 // porto
 rug(12.5,7,9,8.6,'#3a4266');for(let i=0;i<3;i++){const x=10+i*2.3;box(scene,1.5,2.4,1,'#141a2c',x,1.2,10.4);for(let k=0;k<5;k++)box(scene,1.1,.07,.02,new T.MeshBasicMaterial({color:k%2?'#5fc4b8':'#e0b15a'}),x,.5+k*.4,9.89)}
 for(const[x,z,s]of[[15.8,4,1.2],[16.4,5.5,.9],[15.6,4.2,.7]])box(scene,s,s,s,'#a87b48',x,s===.7?1.55:s/2,z);
@@ -62,7 +69,7 @@ const A=[
  {id:'dev',n:'Arquimedes',c:'#e8d9a8',hair:'#f1eee6',top:'curly',beard:'round',prop:'compass'},
  {id:'qa',n:'Galileu',c:'#5fc4b8',hair:'#b8b2a6',top:'cap',beard:'long',prop:'telescope'},
  {id:'devops',n:'Heráclito',c:'#86c795',hair:'#5a5048',top:'hood',beard:'short',prop:'flame'}];
-if(LIVE)A.push({id:'claude',n:'Claude',c:'#d97757',hair:'#7a3f2a',top:'short',beard:'short',prop:'tablet'});
+if(LIVE)A.push({id:'claude',n:'Logos',c:'#d97757',hair:'#7a3f2a',top:'short',beard:'short',prop:'tablet'});
 const SKIN='#e2ac83';
 function philosopher(a){const g=grp(scene),body=grp(g,0,.55,0);
  const legs=[-.2,.2].map(x=>{const p=grp(g,x,.6,0);cyl(p,.11,.1,.55,SKIN,0,-.27,0,8);box(p,.24,.1,.34,'#6e4527',0,-.56,.05);return p});
@@ -112,8 +119,8 @@ function go(a,x,z,done,sit=false,face=Math.PI){const p=a.g.position,from=roomOf(
   if(to)path.push(DOOR[to][1],DOOR[to][0]);else if(z<-2)path.push([x+1.5,.3],[x+1.5,z])}
  else if(!from&&(p.z<-2||z<-2)){if(p.z<-2)path.push([p.x+1.5,p.z],[p.x+1.5,.3]);if(z<-2)path.push([x+1.5,.3],[x+1.5,z])}
  path.push([x,z]);a.path=path;a.done=done;a.sit=false;a.wantSit=sit;a.wantFace=face}
-const HOME=[[-14,5],[-9.5,4.4],[-14.5,8.6],[-8.4,8.4],[-11.5,10.4],[-1.6,8.4],[1,8.8],[3.8,8.2],[-2,5.2],[3.9,5.2],[1,5.4]];
-A.forEach((a,i)=>{a.i=i;a.g.position.set(HOME[i][0],0,HOME[i][1]);a.face=(i%5-2)*.3});
+const HOME=[[-14,5],[-9.5,4.4],[-14.5,8.6],[-8.4,8.4],[-11.5,10.4],[-1.6,8.4],[1,8.8],[3.8,8.2],[-2,5.2],[3.9,5.2],[2.4,-10.9]];
+A.forEach((a,i)=>{a.i=i;a.g.position.set(HOME[i][0],0,HOME[i][1]);a.face=a.id==='claude'?0:(i%5-2)*.3;if(a.id==='claude')a.sit=true});
 const rest=a=>go(a,...HOME[a.i],null,false,(a.i%5-2)*.3);
 
 // tarefas, chat, reuniao
@@ -163,15 +170,16 @@ async function talk(){const t=$('#msg').value.trim();if(!t||$('#send').disabled)
  const mm=/(^|\s)@(\p{L}+)/u.exec(t),ag=mm&&A.find(a=>a.id!=='claude'&&(norm(a.n)===norm(mm[2])||a.id===norm(mm[2])));
  const aviso=m=>line('Sala','#cf7480',m);
  try{const r=await fetch('/conversar',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:JSON.stringify({texto:t,agente:ag?.id})});
-  if(r.status===409)aviso('O Claude ainda está respondendo. Espere ou clique em Parar.');else if(!r.ok){aviso('Não consegui enviar ('+r.status+').');$('#msg').value=t}}
+  if(r.status===409)aviso('O Logos ainda está respondendo. Espere ou clique em Parar.');else if(!r.ok){aviso('Não consegui enviar ('+r.status+').');$('#msg').value=t}}
  catch{aviso('Sem conexão com a Ágora.');$('#msg').value=t}}
 // interface
 function pick(id){sel=id;$('#to').value=id;A.forEach(a=>a.ring.visible=a.id===id)}
-function team(){$('#team').innerHTML=A.map(a=>`<div class="p ${a.id===sel?'on':''}" data-id="${a.id}" style="--c:${a.c}"><u></u><div><b>${a.n}</b><small>${a.id} · ${LIVE?esc(a.status||'livre'):meeting?'em reunião':a.task?(a.task.col===3?'aguardando você':['','trabalhando','revisando'][a.task.col]||'trabalhando'):'livre'}</small></div></div>`).join('')}
+function team(){$('#team').innerHTML=A.map(a=>`<div class="p ${a.id===sel?'on':''}" data-id="${a.id}" style="--c:${a.c}"><u></u><div><b>${a.n}</b><small>${a.id==='claude'?'orquestrador':a.id} · ${LIVE?esc(a.status||'livre'):meeting?'em reunião':a.task?(a.task.col===3?'aguardando você':['','trabalhando','revisando'][a.task.col]||'trabalhando'):'livre'}</small></div></div>`).join('')}
 $('#team').onclick=e=>{const p=e.target.closest('.p');if(!p)return;pick(p.dataset.id);const a=by(p.dataset.id);if(LIVE&&a.id!=='claude'){$('#msg').value='@'+a.n+' '+$('#msg').value.replace(/^@\p{L}+\s*/u,'');$('#msg').focus();$('#msg').dispatchEvent(new Event('input'))}};
 $('#to').innerHTML='<option value="todos">@todos</option>'+A.map(a=>`<option value="${a.id}">@${a.n}</option>`).join('');
 $('#send').onclick=send;$('#stop').onclick=()=>fetch('/parar',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:'{}'}).catch(()=>{});
-$('#graph').onclick=()=>{$('#gframe').src='/grafo';$('#grafo').classList.add('open')};$('#closeg').onclick=()=>{$('#grafo').classList.remove('open');$('#gframe').removeAttribute('src')};const msg=$('#msg'),men=$('#men');let hl=0,opts=[];
+$('#graph').onclick=()=>{$('#gframe').src='/grafo';$('#grafo').classList.add('open')};$('#cost').onclick=()=>{$('#cframe').src='/gastos?tema='+(light?'claro':'escuro');$('#gastos').classList.add('open')};$('#closec').onclick=()=>{$('#gastos').classList.remove('open');$('#cframe').removeAttribute('src')};
+$('#closeg').onclick=()=>{$('#grafo').classList.remove('open');$('#gframe').removeAttribute('src')};const msg=$('#msg'),men=$('#men');let hl=0,opts=[];
 const norm=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const grow=()=>{msg.style.height='auto';msg.style.height=Math.min(msg.scrollHeight,200)+'px'};
 const mstate=()=>{const p=msg.selectionStart,m=/(^|\s)@([\p{L}]*)$/u.exec(msg.value.slice(0,p));return m?{q:norm(m[2]),at:p-m[2].length-1,p}:null};
@@ -246,13 +254,13 @@ window.demo={step,meet};
 // ---- ao vivo: eventos reais do Claude Code ----
 function ligar(){
  document.body.classList.add('live');board();
- const pill=$('.pill'),chat=$('#chat');$('#msg').placeholder='Converse com o Claude. Digite @ para chamar um agente';
+ const pill=$('.pill'),chat=$('#chat');$('#msg').placeholder='Converse com o Logos. Digite @ para chamar um agente';
  let boot=0,last=0,fresh=true;const sessions=new Set(),waits=new Map();
  const mk=(who,title,col)=>{const c=card(title,who,col);if(cards.length>60)cards.shift();return c};
  const open=(who,sid,key)=>[...cards].reverse().find(c=>c.col<4&&c.who===who&&c.sid===sid&&(!key||c.key===key||!c.key));
  const done=c=>{if(c){c.col=4;board()}};
- const rest1=a=>{a.work=0;a.status='livre';if(a.place!=='home'){a.place='home';go(a,...HOME[a.i],null,a.id==='claude',a.id==='claude'?Math.PI:(a.i%5-2)*.3)}};
- const goTo=(a,place)=>{if(a.place===place)return;a.place=place;
+ const rest1=a=>{a.work=0;a.status='livre';if(a.id==='claude'){a.place='desk';return goTo(a,'desk')}if(a.place!=='home'){a.place='home';go(a,...HOME[a.i],null,a.id==='claude',a.id==='claude'?0:(a.i%5-2)*.3)}};
+ const goTo=(a,place)=>{if(a.id==='claude'){if(a.place==='desk')return;a.place='desk';const p=a.g.position;if(Math.hypot(p.x-DESK[10][0],p.z-DESK[10][1])<.4){a.sit=true;a.face=0;return}return go(a,...DESK[10],null,true,0)}if(a.place===place)return;a.place=place;
   if(place==='porto')go(a,12.5,7.5);else if(place==='lib')go(a,-2.2+(a.i%6)*1.3,9.6,null,false,0);else if(place==='court')go(a,12.4+(a.i%3)*1.4,-6.8);else go(a,...DESK[a.i],null,true)};
  const work=a=>a.work=1e9;
  const pending=()=>{const w=[...waits.values()].pop();$('#ok').style.display=w?'block':'none';if(w)$('#oktext').textContent=w};
