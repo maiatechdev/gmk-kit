@@ -21,7 +21,7 @@ box(scene,36.6,1,25.6,'#6b5a45',0,-.52,0);
 const outer=new T.MeshLambertMaterial({color:'#2b3355'});box(scene,36.6,4,.4,outer,0,2,-12.6);box(scene,.4,1.2,25.6,outer,-18.2,.6,0);box(scene,.4,1.2,25.6,outer,18.2,.6,0);
 function column(x,z){const g=grp(scene,x,0,z);box(g,1,.25,1,'#cfc4a8',0,.12,0);cyl(g,.33,.4,3.6,'#eee6d0',0,2,0,10);box(g,1,.3,1,'#e0b15a',0,3.95,0)}
 for(const x of[-17,-7.6,-3,7.8,10.2,17])column(x,-12);
-function sign(text,x,y,z,w=4){const t=tex(512,96,g=>{g.fillStyle='#141a2c';g.fillRect(0,0,512,96);g.strokeStyle='#e8d9a8';g.lineWidth=6;g.strokeRect(4,4,504,88);g.fillStyle='#e8d9a8';g.font='46px Georgia';g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,50)});add(scene,new T.PlaneGeometry(w,w*96/512),new T.MeshBasicMaterial({map:t}),x,y,z)}
+function sign(text,x,y,z,w=4){const t=tex(512,96,g=>{g.fillStyle='#141a2c';g.fillRect(0,0,512,96);g.strokeStyle='#e8d9a8';g.lineWidth=6;g.strokeRect(4,4,504,88);g.fillStyle='#e8d9a8';g.font='46px system-ui,Segoe UI,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,256,50)});add(scene,new T.PlaneGeometry(w,w*96/512),new T.MeshBasicMaterial({map:t}),x,y,z)}
 function rug(x,z,w,d,c){box(scene,w,.04,d,c,x,.03,z)}
 function wall(x,z,w,d){box(scene,w,1,d,'#8c7d62',x,.5,z);box(scene,w+.1,.12,d+.1,'#e0b15a',x,1.05,z)}
 // sala de reuniao
@@ -144,7 +144,7 @@ const NOME=f=>({Read:'Lendo',Edit:'Editando',Write:'Editando',MultiEdit:'Editand
 function humano(f,d){const v=NOME(f);if(v)return v+' '+d;if(/^(Grep|Glob|LS)$/.test(f))return 'Procurando no código';if(/^(Bash|PowerShell)$/.test(f))return 'Executando um comando';if(/^Web/.test(f))return 'Pesquisando na web';if(f==='Skill')return 'Usando uma skill';return 'Usando '+f}
 function card(title,who='dev',col=0){const c={id:nid++,title,who,col,busy:false};cards.push(c);board();return c}
 function board(){const g=kc.getContext('2d');g.fillStyle=light?'#fffdf7':'#141a2c';g.fillRect(0,0,1024,400);
- COLS.forEach((n,i)=>{const x=10+i*202;g.fillStyle=light?'#7a5a14':'#e8d9a8';g.font='24px Georgia';g.fillText(i===3?'Aprovação':n,x+8,36);g.fillStyle=light?'#d9cfb6':'#2a3150';g.fillRect(x+194,12,2,376);
+ COLS.forEach((n,i)=>{const x=10+i*202;g.fillStyle=light?'#7a5a14':'#e8d9a8';g.font='24px system-ui,Segoe UI,sans-serif';g.fillText(i===3?'Aprovação':n,x+8,36);g.fillStyle=light?'#d9cfb6':'#2a3150';g.fillRect(x+194,12,2,376);
   cards.filter(c=>c.col===i).slice(-5).forEach((c,k)=>{g.fillStyle=by(c.who).c;g.fillRect(x+4,54+k*66,182,56);g.fillStyle='#141a2c';g.font='18px sans-serif';g.fillText(c.title.slice(0,19),x+12,78+k*66);g.fillText(by(c.who).n,x+12,100+k*66)})});kt.needsUpdate=true;
  $('#kanban .cols').innerHTML=COLS.map((n,i)=>`<div class="col" data-col="${i}"><h3>${n} <small>${cards.filter(c=>c.col===i).length}</small></h3>${cards.filter(c=>c.col===i).map(c=>`<div class="card" draggable="${!LIVE&&(i===0||i===4)}" data-id="${c.id}" style="--c:${by(c.who).c}">${esc(c.title)}<small>${by(c.who).n}</small></div>`).join('')}</div>`).join('');
  if(LIVE)return;const w=cards.find(c=>c.col===3);$('#ok').style.display=w?'block':'none';if(w)$('#oktext').textContent='Heráclito quer fazer git push de "'+w.title+'"'}
