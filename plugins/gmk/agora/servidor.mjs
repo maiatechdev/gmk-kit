@@ -1,5 +1,5 @@
 // Servidor local da Ágora e ligação dos hooks no projeto.
-import { servirOtel, configurarOtel } from './otel.mjs'
+import { servirOtel, configurarOtel, scriptsOtel } from './otel.mjs'
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
@@ -64,6 +64,7 @@ function ficha(id) {
 }
 
 // No modo automático, estes comandos ainda passam pela sua decisão na tela.
+const DEP = process.env.GMK_AGORA_DEPURAR === '1' // diagnóstico no terminal: nomes de ferramenta e decisões, nunca conteúdo
 const ARRISCADO = /\b(rm|rmdir|del|erase|rd|sudo|su|chmod|chown|mkfs|dd|shutdown|reboot|kill|taskkill|format)\b|remove-item|stop-process|set-executionpolicy|start-process|format-volume|reg(\.exe)?\s+(add|delete)|git\s+(push|reset|clean|checkout\s+--|branch\s+-D|rebase|filter)|--force|-f\b.*\bpush|(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b|\|\s*(sh|bash|zsh|iex|invoke-expression)\b|\b(npm|pnpm|yarn)\s+(publish|login|adduser)|\b(scp|ssh|nc|ncat|ftp)\b|\.env\b|id_rsa|credentials|secret|token/i
 export const ehArriscado = (ferramenta, detalhe) => ['Bash', 'PowerShell'].includes(ferramenta) ? ARRISCADO.test(detalhe) : !['Read', 'Glob', 'Grep', 'LS', 'WebSearch'].includes(ferramenta)
 
@@ -86,7 +87,6 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
   // Terminal: prazo curto, porque enquanto a Ágora espera o terminal não mostra o pedido. Chat: não há terminal para assumir, então dá mais tempo.
   const esperaTerminal = Number(process.env.GMK_AGORA_ESPERA) || 20
   const esperaChat = Number(process.env.GMK_AGORA_ESPERA) || 60
-  const DEP = process.env.GMK_AGORA_DEPURAR === '1' // diagnóstico no terminal: nomes de ferramenta e decisões, nunca conteúdo
   const vistas = new Set() // sessões que já mandaram algum evento
   let inicioFilho = 0
   const pedidos = new Map() // id -> { res, timer }: permissões esperando o seu clique
@@ -433,12 +433,13 @@ export function agora(args) {
     catch (e) { console.error('Não alterei .claude/settings.local.json: ' + e.message); process.exit(1) }
     let msgOtel = ''
     if (otel) {
-      const r = servirOtel(portaOtel, { projeto })
+      const r = servirOtel(portaOtel, { projeto, depurar: DEP })
       r.on('error', e => console.error('Receptor OpenTelemetry não iniciou: ' + e.message))
-      const c = configurarOtel(projeto, portaOtel, true)
-      msgOtel = c === 'ok'
-        ? `\nModo --otel: o Claude Code desta pasta passa a informar custo e tokens reais para a Ágora (porta ${portaOtel}). Vale para sessões novas.`
-        : `\nModo --otel: não mexi na telemetria porque esta pasta já tem outra configurada (${c.replace('conflito: ', '')}).`
+      // versões anteriores gravavam as variáveis em .claude/settings.local.json, que o Claude Code ignora: limpa o que era nosso
+      try { configurarOtel(projeto, portaOtel, false) } catch { /* arquivo de config ilegível: nada a limpar */ }
+      const sc = scriptsOtel(projeto, portaOtel)
+      if (DEP) console.error('[otel] receptor na porta ' + portaOtel)
+      msgOtel = `\nModo --otel: receptor de custo na porta ${portaOtel}. O Claude Code só envia o custo se o terminal que abre o claude tiver as variáveis de telemetria.\n  PowerShell: ${sc.ps}\n  bash/zsh:   ${sc.sh}\n  Rode isso no terminal ANTES de abrir o claude (vale só para aquele terminal).`
     }
     console.log(`Ágora em http://127.0.0.1:${porta}
 Observando: ${projeto}

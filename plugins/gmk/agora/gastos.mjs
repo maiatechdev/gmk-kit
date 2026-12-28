@@ -213,9 +213,10 @@ export function resumirOtel(linhas, agora = new Date()) {
   const d0 = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).getTime()
   const ini = { dia: d0, semana: segunda(new Date(d0)).getTime(), mes: new Date(agora.getFullYear(), agora.getMonth(), 1).getTime() }
   const novo = () => ({ custo: 0, tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, agentes: {}, modelos: {} })
-  const out = { dia: novo(), semana: novo(), mes: novo(), ultimo: 0 }
+  const out = { dia: novo(), semana: novo(), mes: novo(), ultimo: 0, primeiro: Infinity }
   for (const l of linhas) {
     if (l.t > out.ultimo) out.ultimo = l.t
+    if (l.t < out.primeiro) out.primeiro = l.t
     for (const p of ['dia', 'semana', 'mes']) {
       if (l.t < ini[p]) continue
       const b = out[p]
@@ -227,6 +228,8 @@ export function resumirOtel(linhas, agora = new Date()) {
       } else if (l.tipo in b.tokens) b.tokens[l.tipo] += l.v
     }
   }
+  if (!Number.isFinite(out.primeiro)) out.primeiro = 0
+  out.inicio = ini
   return out
 }
 

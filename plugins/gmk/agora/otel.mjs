@@ -49,7 +49,8 @@ export function lerOtel(projeto) {
   return out
 }
 
-export function servirOtel(porta, { projeto }) {
+export function servirOtel(porta, { projeto, depurar = false }) {
+  const log = (...a) => { if (depurar) console.error('[otel]', ...a) } // só nomes de métricas e contagens, nunca valores de conta
   const arq = arquivoOtel(projeto), acumulado = new Map()
   try {
     mkdirSync(dirname(arq), { recursive: true })
@@ -64,11 +65,13 @@ export function servirOtel(porta, { projeto }) {
 
   const s = createServer((req, res) => {
     const resposta = (c, o = {}) => res.writeHead(c, { 'content-type': 'application/json' }).end(JSON.stringify(o))
-    if (req.method !== 'POST' || req.headers.origin) return resposta(403)
     const rota = req.url.split('?')[0]
+    log('chegou', req.method, rota, req.headers['content-type'] ?? 'sem content-type')
+    if (req.method !== 'POST' || req.headers.origin) return resposta(403)
     // só métricas interessam; logs e traces são aceitos e descartados para o Claude Code não reclamar
     if (!['/v1/metrics', '/v1/logs', '/v1/traces'].includes(rota)) return resposta(404)
     if (!req.headers['content-type']?.startsWith('application/json')) {
+      log('recusado: o Claude Code não mandou JSON')
       return resposta(415, { message: 'Use OTEL_EXPORTER_OTLP_METRICS_PROTOCOL=http/json' })
     }
     const partes = []; let total = 0
@@ -76,18 +79,24 @@ export function servirOtel(porta, { projeto }) {
     req.on('end', () => {
       if (rota !== '/v1/metrics') return resposta(200)
       try {
-        const linhas = extrair(JSON.parse(Buffer.concat(partes).toString('utf8')), acumulado)
+        const corpo = JSON.parse(Buffer.concat(partes).toString('utf8'))
+        const linhas = extrair(corpo, acumulado)
+        if (depurar) {
+          const nomes = [...new Set((corpo?.resourceMetrics ?? []).flatMap(rm => (rm.scopeMetrics ?? []).flatMap(sm => (sm.metrics ?? []).map(m => m.name))))]
+          log('métricas:', nomes.slice(0, 8).join(', ') || '(nenhuma)', '| linhas guardadas:', linhas.length)
+        }
         if (linhas.length) appendFileSync(arq, linhas.map(l => JSON.stringify(l)).join('\n') + '\n')
         resposta(200)
-      } catch { resposta(400) }
+      } catch (e) { log('corpo ilegível:', e.message); resposta(400) }
     })
   })
   s.listen(porta, '127.0.0.1')
   return s
 }
 
-// Variáveis que ligam a telemetria do Claude Code ao receptor, em .claude/settings.local.json (só desta pasta).
-const envOtel = porta => ({
+// Variáveis que ligam a telemetria do Claude Code ao receptor. O Claude Code ignora variáveis de telemetria
+// em arquivos de configuração da pasta do projeto, então elas vão no terminal que abre o `claude` (veja scriptsOtel).
+export const envOtel = porta => ({
   CLAUDE_CODE_ENABLE_TELEMETRY: '1',
   OTEL_METRICS_EXPORTER: 'otlp',
   OTEL_EXPORTER_OTLP_METRICS_PROTOCOL: 'http/json',
@@ -115,4 +124,15 @@ export function configurarOtel(projeto, porta, ligar) {
   mkdirSync(dirname(arquivo), { recursive: true })
   writeFileSync(arquivo, JSON.stringify(cfg, null, 2) + '\n')
   return 'ok'
+}
+
+// Escreve dois arquivos curtos com as variáveis e devolve os comandos para o terminal.
+export function scriptsOtel(projeto, porta) {
+  const env = envOtel(porta), dir = join(projeto, '.gmk', 'agora')
+  mkdirSync(dir, { recursive: true })
+  const ps = Object.entries(env).map(([k, v]) => `$env:${k}="${v}"`).join('\n') + '\n'
+  const sh = Object.entries(env).map(([k, v]) => `export ${k}="${v}"`).join('\n') + '\n'
+  writeFileSync(join(dir, 'otel-env.ps1'), ps)
+  writeFileSync(join(dir, 'otel-env.sh'), sh)
+  return { ps: '. "' + join(dir, 'otel-env.ps1') + '"', sh: 'source "' + join(dir, 'otel-env.sh') + '"' }
 }

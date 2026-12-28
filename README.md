@@ -233,11 +233,12 @@ O botão **Replay** lista as sessões guardadas e abre uma delas em outra aba, r
 
 #### Custo real pelo próprio Claude Code (opcional)
 
-Por padrão a Ágora estima o custo lendo os números dos registros locais. Com `gmk-kit agora --otel`, o Claude Code desta pasta passa a informar o custo e os tokens reais de cada resposta, por OpenTelemetry (métricas em OTLP/HTTP JSON), e o painel Gastos mostra uma seção "Custo informado pelo Claude Code", com o total por agente.
+Por padrão a Ágora estima o custo lendo os números dos registros locais. Com `gmk-kit agora --otel` e as variáveis carregadas no terminal, o Claude Code passa a informar o custo e os tokens reais de cada resposta, por OpenTelemetry (métricas em OTLP/HTTP JSON), e o painel Gastos mostra uma seção "Custo informado pelo Claude Code", com o total por agente.
 
 - O receptor escuta só em `127.0.0.1:4478` (`GMK_AGORA_OTEL_PORT` muda a porta) e recusa chamadas de navegador.
 - Guardamos apenas valor, modelo, tipo de token, nome do agente e os 8 primeiros caracteres da sessão, em `.gmk/agora/otel.jsonl` (fora do Git). E-mail e dados de conta que o Claude Code envia são descartados.
-- A opção grava as variáveis de telemetria em `.claude/settings.local.json` desta pasta e vale para sessões novas. Se a pasta já tem telemetria própria, a Ágora não mexe. `gmk-kit agora --desligar` remove só o que ela colocou.
+- O Claude Code ignora variáveis de telemetria em arquivos de configuração da pasta do projeto. Por isso a Ágora não grava nada lá: ela cria `.gmk/agora/otel-env.ps1` (PowerShell) e `.gmk/agora/otel-env.sh` (bash) e mostra o comando para carregá-los. Rode esse comando no terminal **antes** de abrir o `claude`; vale só para aquele terminal e para sessões novas.
+- Versões anteriores gravavam em `.claude/settings.local.json`; a Ágora remove o que ela mesma tinha colocado.
 
 #### Outras ferramentas
 

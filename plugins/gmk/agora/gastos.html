@@ -81,11 +81,12 @@ function quem(){
  return h}
 function otel(){
  const O=D.otel;
- if(!O)return `<h2>Custo informado pelo Claude Code</h2><p class="nota">Ainda sem dados. Abra a Ágora com <code>--otel</code> e inicie uma sessão nova: o Claude Code passa a informar o custo real de cada resposta, em vez de a Ágora estimar.</p>`;
+ if(!O)return `<h2>Custo informado pelo Claude Code</h2><p class="nota">Ainda sem dados. Abra a Ágora com <code>--otel</code>, rode no terminal o comando que ela mostra (o Claude Code só envia o custo se esse terminal tiver as variáveis) e abra uma sessão nova do <code>claude</code> nele.</p>`;
  const b=O[per],nome=per==='dia'?'hoje':per==='semana'?'esta semana':'este mês',t=b.tokens;
  const ags=Object.entries(b.agentes).sort((x,y)=>y[1]-x[1]).slice(0,8);
  const est=(D[per==='dia'?'dias':per==='semana'?'semanas':'meses']||[]).at(-1);
- const cmp=est&&est.total>0?` A estimativa da Ágora para o mesmo período é ${usd(est.total)}.`:'';
+ const cobre=O.primeiro&&O.inicio&&O.primeiro<=O.inicio[per]+3600000;
+ const cmp=est&&est.total>0?(cobre?` A estimativa da Ágora para o mesmo período é ${usd(est.total)}.`:` Os dados reais começaram a chegar depois do início ${per==='dia'?'de hoje':'deste período'}, então ainda não dá para comparar com a estimativa (${usd(est.total)} no período inteiro).`):'';
  return `<h2>Custo informado pelo Claude Code · ${nome}</h2><div class="cards"><div class="c"><small>Custo real</small><b>${usd(b.custo)}</b></div><div class="c"><small>Entrada</small><b>${tok(t.input)}</b></div><div class="c"><small>Saída</small><b>${tok(t.output)}</b></div><div class="c"><small>Cache lido</small><b>${tok(t.cacheRead)}</b></div></div>`+
   (ags.length?`<table class="ag nw"><tr><th>Agente</th><th>Custo</th></tr>${ags.map(([a,v])=>`<tr><td>${esc(NOME_AG[a]||a.charAt(0).toUpperCase()+a.slice(1))}</td><td>${usd(v)}</td></tr>`).join('')}</table>`:'')+
   `<p class="nota">Valores enviados pelo próprio Claude Code, só números. Última atualização às ${new Date(O.ultimo).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}.${cmp}</p>`}
