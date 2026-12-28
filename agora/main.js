@@ -176,6 +176,17 @@ async function talk(){const t=$('#msg').value.trim();if(!t||$('#send').disabled)
  try{const r=await fetch('/conversar',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:JSON.stringify({texto:t,agente:ag?.id})});
   if(r.status===409)aviso('O Logos ainda está respondendo. Espere ou clique em Parar.');else if(!r.ok){aviso('Não consegui enviar ('+r.status+').');$('#msg').value=t}}
  catch{aviso('Sem conexão com a Ágora.');$('#msg').value=t}}
+// modo de permissão do chat (como no Claude Code); o servidor guarda e aplica nas próximas mensagens
+const MODO_AVISO={editar:'Aceitar edições: o Claude pode criar e alterar arquivos do projeto sem perguntar. Comandos continuam pedindo. Ativar?',automatico:'Automático: edições e comandos comuns passam sem perguntar. Comandos arriscados (apagar, git push, baixar da internet, segredos) ainda pedem sua decisão. Ativar?'};
+const MODO_DICA={perguntar:'Pergunta antes de comandos. Edições de arquivo são negadas.',editar:'Edita arquivos sem perguntar; comandos pedem.',plano:'Só lê e propõe um plano, não altera nada.',automatico:'Edições e comandos comuns sem perguntar; os arriscados ainda pedem.'};
+const MODO_NOME={perguntar:'Perguntar tudo',editar:'Aceitar edições',plano:'Plano (só lê)',automatico:'Automático'},MODO_COR={perguntar:'#8f96b8',editar:'#c9a24a',plano:'#6fa8dc',automatico:'#cf7480'};
+function setModo(m){const s=$('#modo');if(!s)return;if([...s.options].some(o=>o.value===m))s.value=m;s.dataset.m=s.value;s.title='Modo de permissão do chat: '+MODO_DICA[s.value]}
+// avisa quando alguém espera você: título da aba e um bipe curto (o bipe só vale depois do primeiro clique na página)
+let tit0=document.title,nAnt=0,ac=null;document.addEventListener('pointerdown',()=>{if(!ac)try{ac=new AudioContext()}catch{}},{once:true});
+function alerta(n){document.title=(n?'('+n+') Aguardando você · ':'')+tit0;if(n>nAnt&&ac){try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.05;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.18)}catch{}}nAnt=n}
+async function iniciaModo(){const s=$('#modo');if(!s)return;try{const r=await(await fetch('/modo')).json();[...s.options].forEach(o=>{o.hidden=o.disabled=!r.disponiveis.includes(o.value)});setModo(r.modo)}catch{s.style.display='none'}
+ s.onchange=async()=>{const m=s.value;if(MODO_AVISO[m]&&!confirm(MODO_AVISO[m])){try{setModo((await(await fetch('/modo')).json()).modo)}catch{}return}
+  try{const r=await fetch('/modo',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:JSON.stringify({modo:m})});if(!r.ok)throw 0;setModo(m)}catch{line('Sala','#cf7480','Não consegui trocar o modo.');try{setModo((await(await fetch('/modo')).json()).modo)}catch{}}}}
 // interface
 function pick(id){wake();sel=id;$('#to').value=id;A.forEach(a=>a.ring.visible=a.id===id)}
 function team(){$('#team').innerHTML=A.map(a=>`<div class="p ${a.id===sel?'on':''}" data-id="${a.id}" style="--c:${a.c}"><u></u><div><b>${a.n}</b><small>${a.id==='claude'?'orquestrador':a.id} · ${LIVE?esc(a.status||'livre'):meeting?'em reunião':a.task?(a.task.col===3?'aguardando você':['','trabalhando','revisando'][a.task.col]||'trabalhando'):'livre'}</small></div></div>`).join('')}
@@ -265,7 +276,7 @@ function frame(now){raf=0;if(document.hidden)return;
  quietN=quiet()?quietN+1:0;
  if(now-fpsT>=1000){fps=Math.round(fpsN*1000/(now-fpsT));fpsN=0;fpsT=now;ecoTip()}
  if(eco&&quietN>12)timer=setTimeout(()=>{timer=0;raf=requestAnimationFrame(frame)},250);else raf=requestAnimationFrame(frame)}
-if(LIVE)ligar();else{card('Recuperar senha','dev');card('Modelo de tokens','dados');card('Tela de redefinição','ux');
+if(LIVE){ligar();iniciaModo()}else{$('#modo').style.display='none';card('Recuperar senha','dev');card('Modelo de tokens','dados');card('Tela de redefinição','ux');
 line('Sala','#8f96b8','Atividade simulada. Envie uma mensagem ou crie um cartão.')}
 function theme(on){wake();light=on;document.documentElement.classList.toggle('light',on);scene.background.set(on?'#cfe3f0':'#0f1424');outer.color.set(on?'#efe6cf':'#2b3355');$('#theme').textContent=on?'Modo escuro':'Modo claro';board();try{localStorage.setItem('agora-tema',on?'claro':'escuro')}catch{}}
 $('#theme').onclick=()=>theme(!light);
@@ -319,10 +330,10 @@ function ligar(){
  const resp=d=>{const p=[...perms.values()][0];if(!p)return;perms.delete(p.id);fetch('/decidir',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:JSON.stringify({id:p.id,decisao:d})}).catch(()=>{});
   line('Sala',d==='allow'?'#7bc6a0':d==='deny'?'#cf7480':'#8f96b8',d==='allow'?'Você aprovou: '+p.txt:d==='deny'?'Você negou: '+p.txt:'Decisão no terminal: '+p.txt);pending()};
  $('#yes').onclick=()=>resp('allow');$('#no').onclick=()=>resp('deny');$('#term').onclick=()=>resp('terminal');
- const pending=()=>{clearInterval(permT);const p=[...perms.values()].filter(x=>x.ate>Date.now())[0];const ok=$('#ok');
+ const pending=()=>{try{alerta([...perms.values()].filter(x=>x.ate>Date.now()).length||waits.size)}catch{}clearInterval(permT);const p=[...perms.values()].filter(x=>x.ate>Date.now())[0];const ok=$('#ok');
   if(p){ok.className='perm';ok.style.display='block';$('#oktext').textContent=p.nome+' pede permissão para usar '+p.ferramenta+(perms.size>1?' ('+perms.size+' pedidos na fila)':'');$('#okcode').textContent=p.detalhe;
-   $('#yes').disabled=p.truncado;$('#term').style.display='inline-block';
-   const t=()=>{const s=Math.max(0,Math.ceil((p.ate-Date.now())/1000));$('#okinfo').textContent=(p.truncado?'Comando longo demais para conferir aqui: decida no terminal. ':'')+'Sem resposta em '+s+' s, o terminal pergunta como sempre. Edições de arquivo sempre ficam no terminal.';if(!s){perms.delete(p.id);pending()}};t();permT=setInterval(t,1000);return}
+   $('#yes').disabled=p.truncado;$('#term').style.display=p.origem==='chat'?'none':'inline-block';
+   const t=()=>{const s=Math.max(0,Math.ceil((p.ate-Date.now())/1000));$('#okinfo').textContent=p.origem==='chat'?(p.truncado?'Pedido com '+p.tamanho+' caracteres, grande demais para conferir aqui (limite 20000): só dá para negar. ':'')+'Sem resposta em '+s+' s, o pedido é negado. Edições de arquivo só com --editar.':(p.truncado?'Comando com '+p.tamanho+' caracteres, grande demais para conferir aqui (limite 20000): decida no terminal. ':'')+'Sem resposta em '+s+' s, o terminal pergunta como sempre. Edições de arquivo sempre ficam no terminal.';if(!s){perms.delete(p.id);pending()}};t();permT=setInterval(t,1000);return}
   ok.className='';$('#term').style.display='';const w=[...waits.values()].pop();ok.style.display=w?'block':'none';if(w)$('#oktext').textContent=w;$('#okcode').textContent=''};
  const act=$('#act'),note=(a,t,bubble)=>{if(bubble)say(a,t,false);const d=document.createElement('div');d.innerHTML=`<b>${esc(a.n)}</b> ${esc(t)}`;act.appendChild(d);while(act.children.length>300)act.firstChild.remove();act.scrollTop=1e9};
  function on(e){
@@ -330,11 +341,13 @@ function ligar(){
   if(e.inicio!==boot){boot=e.inicio;last=0}if(e.n<=last)return;last=e.n;
   if(e.ev==='Alerta'){avisaDesp(e);return}
   if(e.ev==='Permissao'){
+   if(e.estado==='automatica'){const a=by('claude');line('Sala','#7bc6a0','Automático aprovou: '+e.ferramenta+' '+String(e.detalhe).slice(0,90));note(a,'Aprovado no modo automático: '+humano(e.ferramenta,e.detalhe).toLowerCase());return}
    if(e.estado==='pendente'){if(e.ate>Date.now()){const a=by(e.agente)||by('claude');perms.set(e.id,{...e,nome:a.n,txt:e.ferramenta+' '+e.detalhe.slice(0,60)});wake();a.status='aguardando você';note(a,'Pede sua permissão na Ágora',true)}}
    else perms.delete(e.id);
    pending();return}
   if(e.ev==='Chat'){const c=by('claude');
    const ag=by(e.agente)||c;
+   if(e.de==='modo'){setModo(e.modo);line('Sala',MODO_COR[e.modo]||'#8f96b8','Modo de permissão agora é '+(MODO_NOME[e.modo]||e.modo)+'. '+(MODO_DICA[e.modo]||'')+' Vale a partir da próxima mensagem.');return}
    if(e.de==='estado'){$('#send').disabled=e.ocupado;$('#stop').style.display=e.ocupado?'inline-block':'none';ag.status=e.ocupado?'pensando':'livre'}
    else if(e.de==='voce')line('Você'+(ag.id!=='claude'?' → '+ag.n:''),'#e8d9a8',e.texto);
    else if(e.de==='erro')line('Sala','#cf7480',e.texto);

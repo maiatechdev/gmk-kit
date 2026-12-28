@@ -2,7 +2,7 @@
 // O Claude Code manda métricas de custo e tokens por OTLP/HTTP em JSON; aqui só guardamos o que a Ágora usa:
 // valor, modelo, tipo de token, nome do agente e os 8 primeiros caracteres da sessão.
 // Nada de e-mail, conta ou organização. Escuta só em 127.0.0.1 e recusa chamadas de navegador.
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { dirname, join } from 'node:path'
 
@@ -111,6 +111,7 @@ export function configurarOtel(projeto, porta, ligar) {
     if (dele) for (const k of Object.keys(nosso)) delete env[k]
     if (Object.keys(env).length) cfg.env = env; else delete cfg.env
   }
+  if (!ligar && !Object.keys(cfg).length) { rmSync(arquivo, { force: true }); return 'ok' }
   mkdirSync(dirname(arquivo), { recursive: true })
   writeFileSync(arquivo, JSON.stringify(cfg, null, 2) + '\n')
   return 'ok'

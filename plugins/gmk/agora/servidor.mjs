@@ -17,7 +17,7 @@ const EVENTOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse'
 const TOOL = ['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest']
 
 // Liga ou desliga os hooks em .claude/settings.local.json, sem tocar nos hooks que já existem.
-export function configurar(projeto, porta, ligar, { aprovar = false, espera = 60 } = {}) {
+export function configurar(projeto, porta, ligar, { aprovar = false, espera = 20 } = {}) {
   const arquivo = join(projeto, '.claude', 'settings.local.json')
   if (!ligar && !existsSync(arquivo)) return arquivo
   // JSON inválido gera erro aqui, antes de qualquer escrita.
@@ -43,6 +43,8 @@ export function configurar(projeto, porta, ligar, { aprovar = false, espera = 60
   if (!Object.keys(hooks).length) delete cfg.hooks
   if (ligar) cpSync(join(aqui, 'gancho.mjs'), join(projeto, '.gmk', 'agora', 'gancho.mjs'), { recursive: true })
   if (ligar && aprovar) cpSync(join(aqui, 'decisor.mjs'), join(projeto, '.gmk', 'agora', 'decisor.mjs'), { recursive: true })
+  // Ao desligar, se não sobrou nada, não deixa um arquivo vazio com {} para trás.
+  if (!ligar && !Object.keys(cfg).length) { rmSync(arquivo, { force: true }); return arquivo }
   mkdirSync(dirname(arquivo), { recursive: true })
   writeFileSync(arquivo, JSON.stringify(cfg, null, 2) + '\n')
   return arquivo
@@ -61,18 +63,32 @@ function ficha(id) {
   return { nome, corpo }
 }
 
+// No modo automático, estes comandos ainda passam pela sua decisão na tela.
+const ARRISCADO = /\b(rm|rmdir|del|erase|rd|sudo|su|chmod|chown|mkfs|dd|shutdown|reboot|kill|taskkill|format)\b|remove-item|stop-process|set-executionpolicy|start-process|format-volume|reg(\.exe)?\s+(add|delete)|git\s+(push|reset|clean|checkout\s+--|branch\s+-D|rebase|filter)|--force|-f\b.*\bpush|(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b|\|\s*(sh|bash|zsh|iex|invoke-expression)\b|\b(npm|pnpm|yarn)\s+(publish|login|adduser)|\b(scp|ssh|nc|ncat|ftp)\b|\.env\b|id_rsa|credentials|secret|token/i
+export const ehArriscado = (ferramenta, detalhe) => ['Bash', 'PowerShell'].includes(ferramenta) ? ARRISCADO.test(detalhe) : !['Read', 'Glob', 'Grep', 'LS', 'WebSearch'].includes(ferramenta)
+
 export function servir(porta, { projeto = process.cwd(), editar = false, aprovar = false } = {}) {
   const historico = []
   const ouvintes = new Set()
   const inicio = Date.now()
   const token = randomBytes(16).toString('hex')
   let n = 0
+  // Modo de permissão do chat, escolhido pela pessoa na página (como no Claude Code). Vale para as próximas mensagens.
+  // Nunca usa o "pular permissões" do Claude Code. O automático só existe com --aprovar e ainda pergunta nos comandos arriscados.
+  const MODOS = { perguntar: 'default', editar: 'acceptEdits', plano: 'plan', automatico: 'acceptEdits' }
+  const disponiveis = aprovar ? Object.keys(MODOS) : Object.keys(MODOS).filter(m => m !== 'automatico')
+  let modo = editar ? 'editar' : 'perguntar'
   let filho = null
   let sessao = null
   let agenteChat = 'claude'
   let fim = 0
   const sessoesChat = new Set()
-  const espera = Number(process.env.GMK_AGORA_ESPERA) || 60
+  // Terminal: prazo curto, porque enquanto a Ágora espera o terminal não mostra o pedido. Chat: não há terminal para assumir, então dá mais tempo.
+  const esperaTerminal = Number(process.env.GMK_AGORA_ESPERA) || 20
+  const esperaChat = Number(process.env.GMK_AGORA_ESPERA) || 60
+  const DEP = process.env.GMK_AGORA_DEPURAR === '1' // diagnóstico no terminal: nomes de ferramenta e decisões, nunca conteúdo
+  const vistas = new Set() // sessões que já mandaram algum evento
+  let inicioFilho = 0
   const pedidos = new Map() // id -> { res, timer }: permissões esperando o seu clique
   const registro = abrirRegistro(projeto)
   const detector = new Detector()
@@ -127,18 +143,40 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
 
     const args = ['-p', '--output-format', 'stream-json', '--verbose']
     if (sessao) args.push('--resume', sessao)
-    if (editar) args.push('--permission-mode', 'acceptEdits')
+    // Sempre fixa o modo: sem isso o chat herdaria um modo permissivo (ex.: liberar tudo) das configurações da pessoa.
+    args.push('--permission-mode', MODOS[modo])
     const bin = process.env.GMK_CLAUDE_BIN || 'claude'
     const win = process.platform === 'win32'
+    // Com --aprovar, o chat pergunta pela Ágora (botões Aprovar/Negar) em vez de negar sozinho.
+    let pastaMcp = null
+    if (aprovar) {
+      try {
+        pastaMcp = mkdtempSync(join(tmpdir(), 'gmk-mcp-'))
+        const cfg = join(pastaMcp, 'mcp.json')
+        writeFileSync(cfg, JSON.stringify({ mcpServers: { gmk_agora: { command: process.execPath, args: [join(aqui, 'permissao-mcp.mjs'), String(porta), String(esperaChat), agente] } } }))
+        args.push('--mcp-config', win ? `"${cfg}"` : cfg, '--permission-prompt-tool', 'mcp__gmk_agora__aprovar')
+      } catch { pastaMcp = null }
+    }
+    const depurar = process.env.GMK_AGORA_DEPURAR === '1' // só mostra tipos de mensagem, nunca o conteúdo
+    if (depurar) console.error('[chat] iniciando:', bin, args.join(' '))
+    // O chat tem a sua própria ponte de permissão; o hook decisor do projeto não deve perguntar de novo (pediria duas vezes).
+    const ambiente = { ...process.env, GMK_AGORA_CHAT: '1' }
     const c = win
-      ? spawn([bin, ...args].join(' '), { cwd: projeto, shell: true, windowsHide: true })
-      : spawn(bin, args, { cwd: projeto })
+      ? spawn([bin, ...args].join(' '), { cwd: projeto, shell: true, windowsHide: true, env: ambiente })
+      : spawn(bin, args, { cwd: projeto, env: ambiente })
     filho = c
+    inicioFilho = Date.now()
     ocupado(true)
     let resto = '', erro = '', respondeu = false
     const linha = l => {
       let m
-      try { m = JSON.parse(l) } catch { return }
+      try { m = JSON.parse(l) } catch { if (depurar) console.error('[chat] linha que não é JSON:', l.slice(0, 80)); return }
+      if (depurar) console.error('[chat] recebi:', m.type, m.subtype ?? '', m.type === 'assistant' ? '(texto: ' + (m.message?.content ?? []).filter(b => b.type === 'text').length + ' bloco(s), pai: ' + m.parent_tool_use_id + ')' : '')
+      if (depurar && m.type === 'user') for (const b of m.message?.content ?? []) if (b?.type === 'tool_result' && b.is_error) {
+        const t = typeof b.content === 'string' ? b.content : (b.content ?? []).map(x => x?.text ?? '').join(' ')
+        const classe = /^Negado por você/.test(t) ? 'negado por você' : /^Sem resposta na Ágora/.test(t) ? 'sem resposta na Ágora' : /^Edição de arquivo não passa/.test(t) ? 'edição fora do modo' : /^A Ágora ainda não mostra/.test(t) ? 'ferramenta que a Ágora não mostra: ' + t.slice(0, 80) : 'outro: ' + t.replace(/\s+/g, ' ').slice(0, 80)
+        console.error('[chat] ferramenta recusada ->', classe)
+      }
       if (typeof m.session_id === 'string' && /^[0-9a-f-]{36}$/i.test(m.session_id)) { sessao = m.session_id; sessoesChat.add(sessao.slice(0, 8)) }
       if (m.type === 'assistant' && !m.parent_tool_use_id) {
         for (const b of m.message?.content ?? []) if (b.type === 'text' && b.text?.trim()) { respondeu = true; chat('claude', b.text.trim()) }
@@ -159,6 +197,8 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
     })
     c.on('close', codigo => {
       if (resto.trim()) linha(resto)
+      if (depurar) console.error('[chat] processo terminou, código', codigo, 'respondeu:', respondeu)
+      if (pastaMcp) rmSync(pastaMcp, { recursive: true, force: true })
       if (filho === c) filho = null
       fim = Date.now()
       if (codigo && !respondeu && !c.killed) chat('erro', 'O Claude saiu com erro' + (erro.trim() ? ': ' + erro.trim() : '.'))
@@ -269,7 +309,14 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
       if (req.headers.origin || !json) return res.writeHead(403).end()
       return corpo(req, res, e => {
         // Eventos da sessão do chat são do agente com quem a pessoa está falando.
-        if ((filho || Date.now() - fim < 4000) && sessoesChat.has(e.sessao) && e.agente === 'claude') e.agente = agenteChat
+        const recente = filho || Date.now() - fim < 4000
+        // Cada mensagem do chat abre e fecha um processo do Claude: isso não é uma sessão nova para a pessoa.
+        if (['SessionStart', 'SessionEnd'].includes(e.ev) && recente &&
+          (sessoesChat.has(e.sessao) || (e.ev === 'SessionStart' && filho && Date.now() - inicioFilho < 6000 && !vistas.has(e.sessao)))) {
+          sessoesChat.add(e.sessao); return res.writeHead(204).end()
+        }
+        vistas.add(e.sessao); if (vistas.size > 200) vistas.delete(vistas.values().next().value)
+        if (recente && sessoesChat.has(e.sessao) && e.agente === 'claude') e.agente = agenteChat
         emitir(e); observar(e); res.writeHead(204).end()
       })
     }
@@ -279,8 +326,19 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
       if (req.headers.origin || !json) return res.writeHead(403).end()
       return corpo(req, res, p => {
         const sem = () => res.writeHead(200, { 'content-type': 'application/json' }).end('{"decisao":"terminal"}')
-        if (!aprovar || !ouvintes.size || typeof p?.detalhe !== 'string' || typeof p.ferramenta !== 'string') return sem()
+        const por = !aprovar ? 'sem --aprovar' : !ouvintes.size ? 'nenhuma página da Ágora conectada' : typeof p?.detalhe !== 'string' || typeof p.ferramenta !== 'string' ? 'pedido inválido' : null
+        if (DEP) console.error('[permissao] origem=' + (p?.origem ?? 'terminal') + ' ferramenta=' + String(p?.ferramenta).slice(0, 20) + ' modo=' + modo + ' paginas=' + ouvintes.size + (por ? ' -> terminal (' + por + ')' : ''))
+        if (por) {
+          if (p?.origem === 'chat') console.error('Pedido de permissão do chat negado: ' + por + '.')
+          return sem()
+        }
+        // Modo automático: só o chat, só o que cabe inteiro na tela e só o que não parece arriscado.
+        if (modo === 'automatico' && p.origem === 'chat' && !p.truncado && !ehArriscado(p.ferramenta, p.detalhe)) {
+          emitir({ ev: 'Permissao', estado: 'automatica', ferramenta: String(p.ferramenta).slice(0, 40), detalhe: p.detalhe.slice(0, 200) })
+          return res.writeHead(200, { 'content-type': 'application/json' }).end('{"decisao":"allow"}')
+        }
         const id = randomBytes(6).toString('hex')
+        const espera = p.origem === 'chat' ? esperaChat : esperaTerminal
         const fim = (decisao, estado) => {
           const x = pedidos.get(id)
           if (!x) return
@@ -291,7 +349,7 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
         pedidos.set(id, { res, fim, truncado: !!p.truncado, timer: setTimeout(() => fim('terminal', 'expirou'), espera * 1000) })
         res.on('close', () => { if (pedidos.has(id)) { clearTimeout(pedidos.get(id).timer); pedidos.delete(id); emitir({ ev: 'Permissao', estado: 'encerrada', id }) } })
         emitir({ ev: 'Permissao', estado: 'pendente', id, sessao: String(p.sessao ?? '').slice(0, 8), agente: PAPEIS.includes(p.agente) ? p.agente : 'claude',
-          ferramenta: String(p.ferramenta).slice(0, 40), detalhe: p.detalhe.slice(0, 600), truncado: !!p.truncado, ate: Date.now() + espera * 1000 })
+          ferramenta: String(p.ferramenta).slice(0, 40), detalhe: p.detalhe.slice(0, 20000), truncado: !!p.truncado, tamanho: Number(p.tamanho) || p.detalhe.length, ate: Date.now() + espera * 1000, ...(p.origem === 'chat' && { origem: 'chat' }) })
       })
     }
     // Sua resposta, vinda da página: só com o token desta execução.
@@ -316,6 +374,20 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
           execFileSync(process.execPath, [scriptGrafo(), acao, id], { cwd: projeto, stdio: 'ignore', timeout: 8000 })
           res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true }))
         } catch { res.writeHead(404).end() }
+      })
+    }
+    if (req.method === 'GET' && rota === '/modo') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+      return res.end(JSON.stringify({ modo, disponiveis }))
+    }
+    if (req.method === 'POST' && rota === '/modo') {
+      const o = req.headers.origin
+      if (!json || req.headers['x-gmk-token'] !== token || (o && !hosts.map(h => 'http://' + h).includes(o))) return res.writeHead(403).end()
+      return corpo(req, res, ({ modo: novo }) => {
+        if (typeof novo !== 'string' || !disponiveis.includes(novo)) return res.writeHead(400).end()
+        modo = novo
+        emitir({ ev: 'Chat', de: 'modo', modo })
+        res.writeHead(204).end()
       })
     }
     if (req.method === 'POST' && (rota === '/conversar' || rota === '/parar')) {
@@ -357,7 +429,7 @@ export function agora(args) {
     process.exit(1)
   })
   servidor.on('listening', () => {
-    try { configurar(projeto, porta, true, { aprovar, espera: Number(process.env.GMK_AGORA_ESPERA) || 60 }) }
+    try { configurar(projeto, porta, true, { aprovar, espera: Number(process.env.GMK_AGORA_ESPERA) || 20 }) }
     catch (e) { console.error('Não alterei .claude/settings.local.json: ' + e.message); process.exit(1) }
     let msgOtel = ''
     if (otel) {
@@ -371,7 +443,7 @@ export function agora(args) {
     console.log(`Ágora em http://127.0.0.1:${porta}
 Observando: ${projeto}
 Abra uma sessão nova do Claude Code nessa pasta.
-Converse com o Claude e abra o grafo de práticas pela própria Ágora.${aprovar ? '\nModo --aprovar: pedidos de permissão (Bash, leitura e busca) aparecem na Ágora; sem resposta em ' + (Number(process.env.GMK_AGORA_ESPERA) || 60) + ' s, o terminal pergunta como sempre.' : ''}${msgOtel}${args.includes('--editar') ? '\nModo --editar: o Claude da Ágora pode editar arquivos sem perguntar.' : ''}
+Converse com o Claude e abra o grafo de práticas pela própria Ágora.${aprovar ? '\nModo --aprovar: pedidos de permissão (comandos, leitura e busca) aparecem na Ágora; sem resposta em ' + (Number(process.env.GMK_AGORA_ESPERA) || 20) + ' s, o terminal pergunta como sempre.' : ''}${msgOtel}${args.includes('--editar') ? '\nModo --editar: o Claude da Ágora pode editar arquivos sem perguntar.' : ''}
 Ctrl+C fecha a Ágora. Para remover os hooks: gmk-kit agora --desligar`)
   })
 }

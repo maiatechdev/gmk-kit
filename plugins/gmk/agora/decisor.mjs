@@ -6,8 +6,8 @@ import { pathToFileURL } from 'node:url'
 import { limpar, papel } from './gancho.mjs'
 
 // Só ferramentas cujo pedido inteiro cabe na tela. Edições mostram o diff no terminal, então ficam lá.
-const MOSTRAVEIS = new Set(['Bash', 'Read', 'Grep', 'Glob', 'LS', 'WebFetch', 'WebSearch'])
-const MAX = 600
+const MOSTRAVEIS = new Set(['Bash', 'PowerShell', 'Read', 'Grep', 'Glob', 'LS', 'WebFetch', 'WebSearch'])
+const MAX = 20000
 
 export function pedido(e) {
   if (!MOSTRAVEIS.has(e.tool_name)) return null
@@ -16,7 +16,7 @@ export function pedido(e) {
   if (!bruto) return null
   return {
     sessao: String(e.session_id ?? '').slice(0, 8), agente: papel(e.agent_type),
-    ferramenta: limpar(e.tool_name, 40), detalhe: limpar(bruto, MAX), truncado: bruto.length > MAX,
+    ferramenta: limpar(e.tool_name, 40), detalhe: limpar(bruto, MAX), truncado: bruto.length > MAX, tamanho: bruto.length,
   }
 }
 
@@ -30,6 +30,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   let entrada = ''
   process.stdin.setEncoding('utf8')
   process.stdin.on('data', d => (entrada += d)).on('end', () => {
+    if (process.env.GMK_AGORA_CHAT === '1') return // processo do chat da Ágora: quem pergunta é a ponte do chat
     let corpo
     try { corpo = pedido(JSON.parse(entrada)) } catch { return }
     if (!corpo) return

@@ -157,7 +157,7 @@ npx github:maiatechdev/gmk-kit agora caminho/do/projeto
 Abra http://127.0.0.1:4477 e inicie uma sessão nova do Claude Code na pasta. Os dez filósofos representam os agentes GMK; a sessão principal e os demais subagentes aparecem como Logos, o orquestrador.
 
 - **Chat com os agentes:** a caixa de mensagem da Ágora executa o `claude` (modo `-p`) na pasta observada e mantém a mesma conversa entre as mensagens. Digite `@` para chamar um agente (`@Galileu revise o dashboard`) ou clique no nome dele na lista: ele responde com a voz da própria ficha e é ele quem se mexe no escritório. Sem menção, quem responde é o Logos, o orquestrador (o próprio Claude), que fica no posto dele atrás da oficina. As respostas aparecem formatadas (tabelas, títulos, listas); scripts e comandos não entram na conversa, só uma descrição do que está sendo feito, na aba **Atividade**. A caixa de texto cresce conforme você escreve (Shift+Enter quebra a linha) e o painel pode ser alargado arrastando a borda ou pelo botão ⇔. É preciso ter o Claude Code instalado e logado; cada mensagem usa o seu plano ou a sua chave, como no terminal. O botão **Parar** interrompe a resposta.
-- **Permissões:** sem tela de terminal, o Claude do chat não consegue pedir autorização. Ferramentas que exigem permissão são negadas, então ele lê e responde, mas não edita nem roda comandos. Para liberar edição de arquivos no chat, inicie com `--editar` (usa `--permission-mode acceptEdits`). Para aprovar pedidos de permissão pela tela, veja [Aprovar permissões pela tela](#aprovar-permissões-pela-tela-opcional); sem essa opção, as sessões abertas no terminal continuam pedindo permissão no terminal.
+- **Permissões:** sem tela de terminal, o Claude do chat não consegue pedir autorização. Ferramentas que exigem permissão são negadas, então ele lê e responde, mas não edita nem roda comandos. Para liberar edição de arquivos no chat, escolha o modo no seletor ao lado do campo de mensagem (veja [Modo de permissão do chat](#modo-de-permissão-do-chat)) ou inicie com `--editar`. Para aprovar pedidos de permissão pela tela, veja [Aprovar permissões pela tela](#aprovar-permissões-pela-tela-opcional); sem essa opção, as sessões abertas no terminal continuam pedindo permissão no terminal.
 - **Grafo de práticas:** o botão no topo abre a constelação do projeto (lições aprovadas, agentes e stacks) em cima do escritório. Ela é gerada na hora a partir de `.gmk/knowledge/`.
 - **Modo econômico (ligado por padrão):** o escritório desenha 30 quadros por segundo quando há atividade e 4 quando está tudo parado, usa resolução um pouco menor e para de desenhar com a aba oculta ou minimizada. Qualquer evento, clique ou movimento do mouse acorda o desenho na hora. Em um teste com renderização por software, o uso de CPU do navegador parado caiu cerca de 70%; com placa de vídeo, os valores absolutos são bem menores. O botão **Econômico** liga e desliga, e a dica dele mostra os quadros por segundo de agora.
 - Funciona com o Claude Code. Outras ferramentas ainda não enviam eventos. Em sessões abertas no terminal, os filósofos só aparecem quando o trabalho é feito por eles (`/gmk:...` ou subagentes GMK); trabalho do Claude sem agente aparece como Logos.
@@ -217,7 +217,7 @@ No grafo de práticas aberto pela Ágora, ao clicar numa lição candidata apare
 
 #### Aprovar permissões pela tela (opcional)
 
-Com `gmk-kit agora --aprovar`, os pedidos de permissão de **Bash, leitura e busca** aparecem na Ágora com o comando completo e os botões **Aprovar**, **Negar** e **Decidir no terminal**. Quem decide é só o seu clique: não existe "sempre permitir" nem aprovação automática. Sem resposta em 60 segundos (`GMK_AGORA_ESPERA` muda o prazo), com a Ágora fechada ou com qualquer erro, o terminal pergunta como sempre. Comandos longos demais para conferir (mais de 600 caracteres) só podem ser negados ou decididos no terminal, e edições de arquivo sempre ficam no terminal, onde você vê a mudança. O hook que espera sua resposta só é instalado nesse modo e some quando você abre a Ágora sem a opção. Enquanto espera, o pedido ainda não aparece no terminal.
+Com `gmk-kit agora --aprovar`, os pedidos de permissão de **comandos (Bash e PowerShell), leitura e busca** aparecem na Ágora com o comando completo e os botões **Aprovar**, **Negar** e **Decidir no terminal**. Quem decide é só o seu clique: não existe "sempre permitir". A aprovação automática só existe no chat e só se você escolher o modo Automático (veja [Modo de permissão do chat](#modo-de-permissão-do-chat)). Sem resposta em 20 segundos nas sessões do terminal (60 no chat; `GMK_AGORA_ESPERA` muda os dois), com a Ágora fechada ou com qualquer erro, o terminal pergunta como sempre. Quando alguém espera você, o título da aba mostra "(1) Aguardando você" e a Ágora dá um bipe curto (depois de você clicar em qualquer ponto da página). Comandos longos demais para conferir (mais de 20000 caracteres) só podem ser negados ou decididos no terminal, e edições de arquivo sempre ficam no terminal, onde você vê a mudança. O hook que espera sua resposta só é instalado nesse modo e some quando você abre a Ágora sem a opção. Enquanto espera, o pedido ainda não aparece no terminal. O chat da Ágora também usa esses botões: sem a opção, o Claude do chat nega sozinho tudo o que exigiria permissão; com `--aprovar`, ele pergunta pela Ágora, e sem resposta no prazo o pedido é negado (no chat não há terminal para assumir). Edições de arquivo pelo chat dependem do modo escolhido no seletor. Se você usa o Claude Code em modo automático ou liberando tudo (por exemplo `--dangerously-skip-permissions` ou `bypassPermissions`), ele nunca pede permissão, e por isso nenhum pedido chega à Ágora; abra a sessão em modo padrão para usar esta opção.
 
 <p align="center">
   <img src="assets/agora-aprovar.png" alt="Pedido de permissão para o git push na Ágora, com Aprovar, Negar e Decidir no terminal" width="85%">
@@ -242,6 +242,22 @@ Por padrão a Ágora estima o custo lendo os números dos registros locais. Com 
 #### Outras ferramentas
 
 Se o Codex CLI ou o Gemini CLI estiverem instalados, o painel Gastos também mostra os tokens deles (entrada, cache e saída, por dia, semana e mês), lendo só os números dos registros locais (`~/.codex/sessions` e `~/.gemini/tmp`). Não há valor em dinheiro, porque a tabela de preços é só do Claude. `CODEX_HOME` e `GMK_GEMINI_HOME` mudam a pasta de leitura. Cursor e Antigravity ainda não entram.
+
+
+### Modo de permissão do chat
+
+Ao lado do campo de mensagem há um seletor de modo, como no Claude Code. A escolha vale para as próximas mensagens e volta ao padrão quando a Ágora fecha. A cor do seletor muda conforme o modo, o chat registra cada troca e, no Automático, cada aprovação automática aparece no chat e na aba Atividade.
+
+| Modo | O que faz |
+|------|-----------|
+| Perguntar tudo (padrão) | Pergunta antes de comandos (com `--aprovar`). Edições de arquivo são negadas. |
+| Aceitar edições | Cria e altera arquivos do projeto sem perguntar. Comandos continuam pedindo. Pede sua confirmação ao ser escolhido. |
+| Plano (só lê) | Lê o projeto e propõe um plano, sem alterar nada. |
+| Automático | Só com `--aprovar`. Edições e comandos comuns (testes, build, leitura, busca) passam sem perguntar. Pede sua confirmação ao ser escolhido. |
+
+No Automático, estes ainda aparecem na tela para você decidir: apagar arquivos, `git push`, `git reset` e parecidos, baixar da internet (`curl`, `wget`), tubos para `sh` ou `iex`, `ssh`, `sudo`, publicar pacotes e qualquer comando que cite `.env`, segredo, token ou credencial, além de buscas em páginas (WebFetch). Pedidos grandes demais para conferir na tela também não são aprovados sozinhos. Essa lista é uma rede de segurança simples e não substitui o seu julgamento: ela pode deixar passar um comando perigoso escrito de forma incomum. Se o projeto tem dados sensíveis, prefira o modo Perguntar tudo.
+
+Não existe modo que pule todas as permissões: a Ágora nunca usa `--dangerously-skip-permissions` nem `bypassPermissions`.
 
 ### O fluxo de uma tarefa
 
