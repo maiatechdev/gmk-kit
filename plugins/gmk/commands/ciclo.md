@@ -22,14 +22,15 @@ Story: $ARGUMENTS
 ## Passos
 1. **Validar.** Delegue ao agente `gmk:po` o `*validar` da story. `NO-GO`: pare e leve os apontamentos ao usuário. `GO`: siga.
 2. **Implementar.** Delegue ao agente `gmk:dev` o `*desenvolver` da story em modo `autônomo`. Ele implementa, roda os testes e marca as tarefas.
-3. **Revisar.** Delegue ao agente `gmk:qa` o `*revisar` da story, sem repassar o raciocínio do `dev`. A revisão precisa ser independente.
+3. **Revisar.** Delegue ao agente `gmk:qa` o `*revisar` da story, sem repassar o raciocínio do `dev`. A revisão precisa ser independente. Peça a ele que rode a suíte no máximo duas vezes (não repita execuções só para provar estabilidade) e que use programa externo (como o Excel) só se a story pedir; o que não for testado vai para "não verificado".
 4. **Decidir pelo veredito do `qa`.**
-   - `PASS` ou `WAIVED`: delegue ao `gmk:po` o `*fechar` e termine.
+   - `PASS` ou `WAIVED`: delegue ao `gmk:po` o `*fechar` e termine. Peça que feche só a story, sem criar backlog nem índice novos.
    - `FAIL`: delegue ao `gmk:dev` o `*corrigir-qa` e volte ao passo 3.
-   - `CONCERNS`: leve as ressalvas ao usuário e espere a resposta, como o `qa` pede.
+   - `CONCERNS`: junte todas as ressalvas numa única pergunta ao usuário, com a recomendação de aceitá-las quando o código atende os critérios da story. Se ele aceitar ou deixar a decisão com você ("decida você"), aceite: o `qa` registra o aceite e o `po` fecha. Só volte ao `dev` por um achado que quebre um critério da story, nunca por risco que o código não resolve, como o comportamento de outro programa.
 
 ## Limites
-- No máximo **3 voltas** entre `dev` e `qa`. Na terceira `FAIL`, pare e mostre o que continua falhando e o que o usuário pode decidir.
+- No máximo **2 voltas** entre `dev` e `qa`: a implementação e uma correção. Se a segunda revisão ainda der `FAIL`, pare e mostre o que continua falhando e o que o usuário pode decidir. Cada volta extra custa quase tanto quanto a primeira implementação, então não abra uma por conta própria.
+- Não acrescente critério nem tarefa nova à story no meio do ciclo, nem chame o `sm` para isso. Se um achado exigir mudar o requisito, pare e pergunte.
 - Se um agente devolver uma pergunta ou pedir autorização, leve ao usuário e espere. Não responda por ele.
 - Não faça commit, push nem publicação. Isso só acontece se o usuário pedir, com o `gmk:devops`.
 - Não mude requisito, arquitetura nem arquivos que a story não cita. Se algo disso for necessário, pare e pergunte.
