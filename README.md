@@ -152,6 +152,8 @@ Chamar mais agentes não melhora o resultado de uma tarefa pequena e custa muito
 
 O `/gmk:ciclo` foi medido duas vezes na mesma tarefa. A primeira custou R$ 43,00 no total: o `qa` deu ressalvas que o código não resolve, e o ciclo abriu uma segunda volta que não mudou o resultado. Depois de ajustar o comando (as ressalvas viram uma única pergunta e, aceitas, fecham a story), o ciclo em si caiu de R$ 34,82 para R$ 13,91, em 11 minutos e uma volta. Escrever e validar a story custou R$ 8,18 e R$ 13,97 nas duas execuções, e foi a parte mais cara da segunda. São duas execuções, então servem de ordem de grandeza, não de média.
 
+A fase da story foi mantida como está, mesmo cara: foi nela que o `po` abriu o arquivo no Excel e viu que `6 / 3` vira uma data, um erro que passaria despercebido numa validação só de leitura.
+
 A regra que o Logos segue no chat da Ágora, e que serve também para você pedir no terminal:
 
 - **Pedido pequeno e claro** (um método, uma correção, um texto): um agente só.
