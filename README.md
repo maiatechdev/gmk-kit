@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-e0b15a" alt="Licença MIT">
   <img src="https://img.shields.io/badge/Agent%20Skills-compat%C3%ADvel-5fc4b8" alt="Formato Agent Skills">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.7.0-181f35" alt="Versão 0.7.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.18.0-181f35" alt="Versão 0.18.0">
   <img src="https://img.shields.io/badge/idioma-pt--BR-181f35" alt="Em português">
 </p>
 
@@ -71,6 +71,9 @@ claude plugin install gmk@gmk-kit
 | `impeccable` e `taste-skill` | instaladas junto | instale pelos projetos originais |
 | Agente em contexto separado | sim | depende da ferramenta |
 | Confirmação automática antes de publicar | sim | não: vale a regra escrita no agente |
+| Comando `/gmk:ciclo` | sim | não |
+| Regras por tipo de arquivo (`/gmk:regras`) | sim | não |
+| Proteção de arquivos | sim | não: vale a constituição escrita no agente |
 
 O kit precisa de acesso aos arquivos do projeto, então não funciona em um chat comum. A instalação com `npx` é recente e ainda não foi testada dentro de cada ferramenta. Se algo falhar, abra uma issue.
 
@@ -101,9 +104,40 @@ O kit precisa de acesso aos arquivos do projeto, então não funciona em um chat
   <img src="assets/ciclo.svg" alt="Fluxo: analista, PM e arquiteto planejam; SM, PO, dev, QA e DevOps entregam uma story por vez" width="100%">
 </p>
 
+Para rodar o ciclo inteiro de uma story com um pedido só, use `/gmk:ciclo 1.2` (só no plugin do Claude Code): ele valida com o `po`, implementa com o `dev`, revisa com o `qa` e fecha com o `po`, com no máximo 3 voltas entre `dev` e `qa`. Ele recomeça de onde a story parou e não faz commit nem push. Para tarefa pequena, veja [Quanto do time chamar](#quanto-do-time-chamar).
+
+`/gmk:regras` copia para `.claude/rules/` do projeto três regras curtas (testes, stories e segredos). Cada uma só entra no contexto quando um arquivo do tipo correspondente é editado, então não pesa nas demais conversas. Nunca sobrescreve um arquivo seu. O plugin não consegue entregar esse tipo de regra por conta própria, por isso o comando.
+
 Pedido pequeno pode começar direto no `sm`. A story passa por `Draft` → `Ready` → `InProgress` → `InReview` → `Done`, e o `qa` a devolve para `InProgress` quando há o que corrigir.
 
 No plugin do Claude Code, um hook também pede sua confirmação antes de `git push`, criação ou merge de PR e release.
+
+### Constituição
+
+Seis regras curtas valem para todos os agentes, e estão escritas na ficha de cada um:
+
+| # | Regra | Como é garantida |
+|---|---|---|
+| 1 | Quem faz não aprova | Papéis separados; o `qa` revisa em conversa independente |
+| 2 | A story manda | Só o `sm` muda requisito; o `po` valida |
+| 3 | Nada está pronto sem ter sido executado | O `qa` confere a evidência |
+| 4 | Sem invenção | O `qa` confere o que ficou sem verificação |
+| 5 | Só o necessário | **Automática** para arquivos protegidos (veja abaixo) |
+| 6 | Publicar é do usuário | **Automática**: o hook pede confirmação antes de `git push`, PR e release |
+
+As regras 1 a 4 dependem do próprio agente e da revisão; só as 5 e 6 têm bloqueio automático.
+
+#### Proteção de arquivos
+
+No plugin do Claude Code, um hook confere o caminho antes de qualquer escrita ou edição. Por padrão ele **barra** `.claude/settings*.json`, a pasta `.git`, arquivos `.env` (menos `.env.example`), chaves `.pem` e `.key` e o próprio `.gmk/protecao.json`, e **pergunta** antes de mexer em arquivos de dependências travadas (`package-lock.json`, `yarn.lock` e parecidos). O hook compara só o nome do caminho, nunca lê o conteúdo dos arquivos, e se falhar não faz nada, para não travar a sessão. Ele não vê comandos de terminal, só as ferramentas de escrever e editar.
+
+Para ajustar, crie `.gmk/protecao.json` (só você deve editar este arquivo; o agente não consegue):
+
+```json
+{ "liberar": [".env.local"], "proteger": ["src/legado/**"], "perguntar": ["docs/contrato.md"] }
+```
+
+`liberar` tira um caminho da proteção, `proteger` bloqueia e `perguntar` pede confirmação. Com `"usarPadrao": false` a lista padrão deixa de valer. Os caminhos aceitam `*` e `**`.
 
 ### Quanto do time chamar
 
