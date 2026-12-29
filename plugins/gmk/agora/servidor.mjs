@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { calcularUso, medirContexto } from './gastos.mjs'
 import { Detector, checarContexto } from './desperdicio.mjs'
 import { abrirRegistro, lerEventos, listarSessoes } from './registro.mjs'
+import { abrirConversa } from './conversa.mjs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -68,7 +69,7 @@ const DEP = process.env.GMK_AGORA_DEPURAR === '1' // diagnóstico no terminal: n
 const ARRISCADO = /\b(rm|rmdir|del|erase|rd|sudo|su|chmod|chown|mkfs|dd|shutdown|reboot|kill|taskkill|format)\b|remove-item|stop-process|set-executionpolicy|start-process|format-volume|reg(\.exe)?\s+(add|delete)|git\s+(push|reset|clean|checkout\s+--|branch\s+-D|rebase|filter)|--force|-f\b.*\bpush|(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod)\b|\|\s*(sh|bash|zsh|iex|invoke-expression)\b|\b(npm|pnpm|yarn)\s+(publish|login|adduser)|\b(scp|ssh|nc|ncat|ftp)\b|\.env\b|id_rsa|credentials|secret|token/i
 export const ehArriscado = (ferramenta, detalhe) => ['Bash', 'PowerShell'].includes(ferramenta) ? ARRISCADO.test(detalhe) : !['Read', 'Glob', 'Grep', 'LS', 'WebSearch'].includes(ferramenta)
 
-export function servir(porta, { projeto = process.cwd(), editar = false, aprovar = false } = {}) {
+export function servir(porta, { projeto = process.cwd(), editar = false, aprovar = false, nova = false } = {}) {
   const historico = []
   const ouvintes = new Set()
   const inicio = Date.now()
@@ -80,10 +81,11 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
   const disponiveis = aprovar ? Object.keys(MODOS) : Object.keys(MODOS).filter(m => m !== 'automatico')
   let modo = editar ? 'editar' : 'perguntar'
   let filho = null
-  let sessao = null
+  const conversa = abrirConversa(projeto, { nova })
+  let sessao = conversa.sessao() // retomada depois de reabrir a Ágora
   let agenteChat = 'claude'
   let fim = 0
-  const sessoesChat = new Set()
+  const sessoesChat = new Set(sessao ? [sessao.slice(0, 8)] : [])
   // Terminal: prazo curto, porque enquanto a Ágora espera o terminal não mostra o pedido. Chat: não há terminal para assumir, então dá mais tempo.
   const esperaTerminal = Number(process.env.GMK_AGORA_ESPERA) || 20
   const esperaChat = Number(process.env.GMK_AGORA_ESPERA) || 60
@@ -105,6 +107,25 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
     if (historico.length > 500) historico.shift()
     for (const o of ouvintes) o.write(linha)
   }
+  // Conversa ativa: aparece na tela como histórico (marcada como restaurada, sem animar o escritório).
+  // Ao trocar de conversa, as linhas do chat anterior saem do histórico e as da nova entram.
+  const DE_CHAT = ['voce', 'claude', 'erro', 'restaurada', 'limpar']
+  const mostrarConversa = () => {
+    for (let i = historico.length - 1; i >= 0; i--) {
+      try { const e = JSON.parse(historico[i].slice(5)); if (e.ev === 'Chat' && DE_CHAT.includes(e.de)) historico.splice(i, 1) } catch { /* linha de comentário */ }
+    }
+    const enviar = ev => {
+      const linha = `data: ${JSON.stringify({ ...ev, n: ++n, inicio, hora: ev.hora || Date.now() })}\n\n`
+      historico.push(linha)
+      for (const o of ouvintes) o.write(linha)
+    }
+    enviar({ ev: 'Chat', de: 'limpar' })
+    const anteriores = conversa.mensagens()
+    for (const m of anteriores) enviar({ ev: 'Chat', de: m.de, texto: m.texto, agente: m.agente, hora: m.hora, restaurado: true })
+    if (anteriores.length) enviar({ ev: 'Chat', de: 'restaurada', texto: `Conversa anterior restaurada (${anteriores.length} mensagens). O Claude continua de onde parou.` })
+  }
+  mostrarConversa()
+  process.on('exit', () => conversa.gravarJa())
   // Avisos de desperdício: no máximo um de cada tipo a cada 30 s, para não virar ruído.
   const avisar = lista => {
     for (const a of lista) {
@@ -128,18 +149,18 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
       if (e.ev === 'Stop') { clearTimeout(timerCtx); timerCtx = setTimeout(checarCtx, 3000); timerCtx.unref?.() }
     } catch { /* ignora */ }
   }
-  const chat = (de, texto, agente = agenteChat) => emitir({ ev: 'Chat', de, texto, agente })
+  const chat = (de, texto, agente = agenteChat) => { conversa.anotar({ de, texto, agente }); emitir({ ev: 'Chat', de, texto, agente }) }
   const ocupado = ocupado => emitir({ ev: 'Chat', de: 'estado', ocupado })
 
   // Conversa: roda o Claude Code sem tela (claude -p) na pasta observada e continua a mesma sessão.
   // O texto vai pela entrada padrão, nunca na linha de comando.
-  function conversar(texto, agente) {
+  function conversar(texto, agente, retomada = false) {
     agenteChat = agente
     const f = ficha(agente)
     const estilo = 'Você está conversando pela Ágora, o escritório visual dos agentes. Responda em português, como um colega de equipe: em linguagem natural, direto e curto, contando o que achou e o que fez. Não cole scripts, comandos, saídas de terminal nem blocos de código a menos que a pessoa peça; esses detalhes ela vê no Claude Code.'
     const prompt = f
       ? `${estilo}\n\nNesta conversa você é ${f.nome} (${agente}). Siga a ficha abaixo.\n\n<ficha>\n${f.corpo}\n</ficha>\n\nMensagem da pessoa:\n${texto}`
-      : `${estilo}\n\nNesta conversa você é o Logos, o orquestrador da equipe de agentes GMK: coordena os agentes e fala com a pessoa em nome do time.\n\nMensagem da pessoa:\n${texto}`
+      : `${estilo}\n\nNesta conversa você é o Logos, o orquestrador da equipe de agentes GMK: coordena os agentes e fala com a pessoa em nome do time. Ajuste o tamanho do fluxo ao pedido: se for pequeno e claro, faça você mesmo; se for mudança de código que precisa de revisão, chame só o dev e o qa; use o time completo apenas quando o pedido for ambíguo, grande ou mexer em várias partes. Se a pessoa pedir um fluxo específico, siga o que ela pediu. Não invente decisões que o pedido não trouxe: escolha o caminho mais simples e diga qual escolheu, ou pergunte.\n\nMensagem da pessoa:\n${texto}`
 
     const args = ['-p', '--output-format', 'stream-json', '--verbose']
     if (sessao) args.push('--resume', sessao)
@@ -167,7 +188,7 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
     filho = c
     inicioFilho = Date.now()
     ocupado(true)
-    let resto = '', erro = '', respondeu = false
+    let resto = '', erro = '', respondeu = false, semSessao = false
     const linha = l => {
       let m
       try { m = JSON.parse(l) } catch { if (depurar) console.error('[chat] linha que não é JSON:', l.slice(0, 80)); return }
@@ -177,10 +198,11 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
         const classe = /^Negado por você/.test(t) ? 'negado por você' : /^Sem resposta na Ágora/.test(t) ? 'sem resposta na Ágora' : /^Edição de arquivo não passa/.test(t) ? 'edição fora do modo' : /^A Ágora ainda não mostra/.test(t) ? 'ferramenta que a Ágora não mostra: ' + t.slice(0, 80) : 'outro: ' + t.replace(/\s+/g, ' ').slice(0, 80)
         console.error('[chat] ferramenta recusada ->', classe)
       }
-      if (typeof m.session_id === 'string' && /^[0-9a-f-]{36}$/i.test(m.session_id)) { sessao = m.session_id; sessoesChat.add(sessao.slice(0, 8)) }
+      if (typeof m.session_id === 'string' && /^[0-9a-f-]{36}$/i.test(m.session_id)) { sessao = m.session_id; conversa.definirSessao(sessao); sessoesChat.add(sessao.slice(0, 8)) }
       if (m.type === 'assistant' && !m.parent_tool_use_id) {
         for (const b of m.message?.content ?? []) if (b.type === 'text' && b.text?.trim()) { respondeu = true; chat('claude', b.text.trim()) }
       }
+      if (m.type === 'result' && m.is_error && sessao && !retomada && /no conversation found|session.*not found/i.test(String(m.result ?? ''))) { semSessao = true; return }
       if (m.type === 'result' && m.is_error) {
         respondeu = true
         chat('erro', m.result ? String(m.result).slice(0, 400) : 'O Claude terminou com erro.')
@@ -201,6 +223,13 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
       if (pastaMcp) rmSync(pastaMcp, { recursive: true, force: true })
       if (filho === c) filho = null
       fim = Date.now()
+      // a sessão guardada não existe mais (por exemplo, foi apagada): começa uma nova e repete a mensagem uma vez
+      if (!retomada && sessao && !c.killed && (semSessao || (codigo && !respondeu && /no conversation found/i.test(erro)))) {
+        sessao = null; conversa.definirSessao(null)
+        chat('erro', 'Não consegui retomar a conversa anterior. Começando uma conversa nova.')
+        ocupado(false)
+        return conversar(texto, agente, true)
+      }
       if (codigo && !respondeu && !c.killed) chat('erro', 'O Claude saiu com erro' + (erro.trim() ? ': ' + erro.trim() : '.'))
       ocupado(false)
     })
@@ -390,6 +419,28 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
         res.writeHead(204).end()
       })
     }
+    if (req.method === 'GET' && rota === '/conversas') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+      return res.end(JSON.stringify({ lista: conversa.listar(), ocupado: !!filho }))
+    }
+    if (req.method === 'POST' && rota === '/conversas') {
+      const o = req.headers.origin
+      if (!json || req.headers['x-gmk-token'] !== token || (o && !hosts.map(h => 'http://' + h).includes(o))) return res.writeHead(403).end()
+      return corpo(req, res, ({ acao, id }) => {
+        if (!['nova', 'abrir', 'apagar'].includes(acao)) return res.writeHead(400).end()
+        if (filho) return res.writeHead(409).end() // trocar no meio de uma resposta embaralharia as sessões
+        let ok = true
+        if (acao === 'nova') conversa.nova()
+        else if (typeof id !== 'string') ok = false
+        else ok = acao === 'abrir' ? conversa.abrir(id) : conversa.apagar(id)
+        if (!ok) return res.writeHead(404).end()
+        sessao = conversa.sessao()
+        if (sessao) sessoesChat.add(sessao.slice(0, 8))
+        conversa.gravarJa()
+        mostrarConversa()
+        res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ lista: conversa.listar() }))
+      })
+    }
     if (req.method === 'POST' && (rota === '/conversar' || rota === '/parar')) {
       const o = req.headers.origin
       if (!json || req.headers['x-gmk-token'] !== token || (o && !hosts.map(h => 'http://' + h).includes(o))) return res.writeHead(403).end()
@@ -423,7 +474,7 @@ export function agora(args) {
   }
   const portaOtel = Number(process.env.GMK_AGORA_OTEL_PORT) || 4478
   const aprovar = args.includes('--aprovar'), otel = args.includes('--otel')
-  const servidor = servir(porta, { projeto, editar: args.includes('--editar'), aprovar })
+  const servidor = servir(porta, { projeto, editar: args.includes('--editar'), aprovar, nova: args.includes('--nova') })
   servidor.on('error', e => {
     console.error(e.code === 'EADDRINUSE' ? `A porta ${porta} está ocupada. A Ágora já está aberta? Outra porta: GMK_AGORA_PORT.` : e.message)
     process.exit(1)
@@ -444,7 +495,7 @@ export function agora(args) {
     console.log(`Ágora em http://127.0.0.1:${porta}
 Observando: ${projeto}
 Abra uma sessão nova do Claude Code nessa pasta.
-Converse com o Claude e abra o grafo de práticas pela própria Ágora.${aprovar ? '\nModo --aprovar: pedidos de permissão (comandos, leitura e busca) aparecem na Ágora; sem resposta em ' + (Number(process.env.GMK_AGORA_ESPERA) || 20) + ' s, o terminal pergunta como sempre.' : ''}${msgOtel}${args.includes('--editar') ? '\nModo --editar: o Claude da Ágora pode editar arquivos sem perguntar.' : ''}
+Converse com o Claude e abra o grafo de práticas pela própria Ágora.${aprovar ? '\nModo --aprovar: pedidos de permissão (comandos, leitura e busca) aparecem na Ágora; sem resposta em ' + (Number(process.env.GMK_AGORA_ESPERA) || 20) + ' s, o terminal pergunta como sempre.' : ''}${msgOtel}${existsSync(join(projeto, '.gmk', 'agora', 'conversa.json')) && !args.includes('--nova') ? '\nAs conversas do chat serão retomadas (botão Conversas). Para apagar todas: --nova.' : ''}${args.includes('--editar') ? '\nModo --editar: o Claude da Ágora pode editar arquivos sem perguntar.' : ''}
 Ctrl+C fecha a Ágora. Para remover os hooks: gmk-kit agora --desligar`)
   })
 }

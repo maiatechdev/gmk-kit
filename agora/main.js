@@ -184,6 +184,25 @@ function setModo(m){const s=$('#modo');if(!s)return;if([...s.options].some(o=>o.
 // avisa quando alguém espera você: título da aba e um bipe curto (o bipe só vale depois do primeiro clique na página)
 let tit0=document.title,nAnt=0,ac=null;document.addEventListener('pointerdown',()=>{if(!ac)try{ac=new AudioContext()}catch{}},{once:true});
 function alerta(n){document.title=(n?'('+n+') Aguardando você · ':'')+tit0;if(n>nAnt&&ac){try{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;g.gain.value=.05;o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+.18)}catch{}}nAnt=n}
+const quando=t=>{const d=new Date(t),h=new Date(),p=n=>String(n).padStart(2,'0');return (d.toDateString()===h.toDateString()?'hoje':p(d.getDate())+'/'+p(d.getMonth()+1))+' '+p(d.getHours())+':'+p(d.getMinutes())};
+async function acaoConv(acao,id){
+ try{const r=await fetch('/conversas',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:JSON.stringify({acao,id})});
+  if(r.status===409){line('Sala','#cf7480','Espere o Claude terminar de responder para trocar de conversa.');return false}
+  if(!r.ok)throw 0;return true}catch{line('Sala','#cf7480','Não consegui trocar de conversa.');return false}}
+async function listaConvs(){
+ const p=$('#convs');let r;try{r=await(await fetch('/conversas')).json()}catch{return}
+ p.innerHTML='';const nova=document.createElement('button');nova.className='gold';nova.textContent='＋ Nova conversa';nova.disabled=r.ocupado;
+ nova.onclick=async()=>{if(await acaoConv('nova')){p.classList.remove('open');tab(true)}};p.appendChild(nova);
+ if(r.ocupado){const n=document.createElement('div');n.className='nota';n.textContent='O Claude está respondendo. Espere terminar para trocar.';p.appendChild(n)}
+ if(!r.lista.length){const n=document.createElement('div');n.className='nota';n.textContent='Nenhuma conversa guardada ainda.';p.appendChild(n)}
+ for(const c of r.lista){const d=document.createElement('div');d.className='cv'+(c.ativa?' on':'');
+  d.innerHTML=`<div><div class="t">${esc(c.titulo)}</div><small>${quando(c.atualizada)} · ${c.total} mensagens${c.ativa?' · aberta':''}</small></div>`;
+  const x=document.createElement('button');x.textContent='×';x.title='Apagar esta conversa';x.disabled=r.ocupado;
+  x.onclick=async e=>{e.stopPropagation();if(!confirm('Apagar esta conversa do disco?'))return;if(await acaoConv('apagar',c.id))listaConvs()};
+  d.appendChild(x);
+  d.onclick=async()=>{if(c.ativa||r.ocupado){p.classList.remove('open');return}if(await acaoConv('abrir',c.id)){p.classList.remove('open');tab(true)}};
+  p.appendChild(d)}}
+$('#convsb').onclick=()=>{const p=$('#convs');p.classList.toggle('open');if(p.classList.contains('open'))listaConvs()};
 async function iniciaModo(){const s=$('#modo');if(!s)return;try{const r=await(await fetch('/modo')).json();[...s.options].forEach(o=>{o.hidden=o.disabled=!r.disponiveis.includes(o.value)});setModo(r.modo)}catch{s.style.display='none'}
  s.onchange=async()=>{const m=s.value;if(MODO_AVISO[m]&&!confirm(MODO_AVISO[m])){try{setModo((await(await fetch('/modo')).json()).modo)}catch{}return}
   try{const r=await fetch('/modo',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:JSON.stringify({modo:m})});if(!r.ok)throw 0;setModo(m)}catch{line('Sala','#cf7480','Não consegui trocar o modo.');try{setModo((await(await fetch('/modo')).json()).modo)}catch{}}}}
@@ -350,8 +369,10 @@ function ligar(){
    if(e.de==='modo'){setModo(e.modo);line('Sala',MODO_COR[e.modo]||'#8f96b8','Modo de permissão agora é '+(MODO_NOME[e.modo]||e.modo)+'. '+(MODO_DICA[e.modo]||'')+' Vale a partir da próxima mensagem.');return}
    if(e.de==='estado'){$('#send').disabled=e.ocupado;$('#stop').style.display=e.ocupado?'inline-block':'none';ag.status=e.ocupado?'pensando':'livre'}
    else if(e.de==='voce')line('Você'+(ag.id!=='claude'?' → '+ag.n:''),'#e8d9a8',e.texto);
+   else if(e.de==='limpar'){$('#chat').innerHTML='';if($('#convs').classList.contains('open'))listaConvs()}
+   else if(e.de==='restaurada')line('Sala','#8f96b8',e.texto);
    else if(e.de==='erro')line('Sala','#cf7480',e.texto);
-   else{line(ag.n,ag.c,e.texto,true);say(ag,(e.texto.split('\n').find(l=>l.trim()&&!/^\s*([#|>`]|[-*]\s|\d+\.\s)/.test(l))||e.texto).replace(/[*`]/g,'').trim(),false)}
+   else{line(ag.n,ag.c,e.texto,true);if(!e.restaurado)say(ag,(e.texto.split('\n').find(l=>l.trim()&&!/^\s*([#|>`]|[-*]\s|\d+\.\s)/.test(l))||e.texto).replace(/[*`]/g,'').trim(),false)}
    return}
   const sid=e.sessao,a=by(e.agente)||by('claude'),k=sid+':'+a.id;sessions.add(sid);
   if(['PreToolUse','PostToolUse','PostToolUseFailure','Stop','UserPromptSubmit','SessionEnd'].includes(e.ev)){waits.delete(k)}

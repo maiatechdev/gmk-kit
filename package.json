@@ -1,6 +1,6 @@
 {
   "name": "gmk-kit",
-  "version": "0.16.1",
+  "version": "0.17.0",
   "description": "Dez agentes de produto e desenvolvimento, com grafo de práticas revisadas",
   "bin": {
     "gmk-kit": "bin/instalar.mjs"

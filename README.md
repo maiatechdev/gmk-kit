@@ -105,6 +105,24 @@ Pedido pequeno pode começar direto no `sm`. A story passa por `Draft` → `Read
 
 No plugin do Claude Code, um hook também pede sua confirmação antes de `git push`, criação ou merge de PR e release.
 
+### Quanto do time chamar
+
+Chamar mais agentes não melhora o resultado de uma tarefa pequena e custa muito mais. Num teste com uma tarefa pequena (exportar o histórico de uma calculadora em CSV, com testes), repetido três vezes por variante:
+
+| Fluxo | Custo médio | Nota média (0 a 100) |
+|---|---|---|
+| Um agente só, sem subagentes | R$ 3,14 | 92 |
+| Só `dev` e `qa` | R$ 8,38 (2,7 vezes) | 91 |
+| Time completo, do `analista` ao `qa` | R$ 20,34 (6,5 vezes) | 90 |
+
+A regra que o Logos segue no chat da Ágora, e que serve também para você pedir no terminal:
+
+- **Pedido pequeno e claro** (um método, uma correção, um texto): um agente só.
+- **Mudança de código que precisa de revisão independente:** `dev` e `qa`. A revisão é onde está o ganho de qualidade; no teste, o `qa` abriu o CSV no Excel e achou problemas que o agente único só apontou como risco.
+- **Pedido ambíguo, grande ou que mexe em várias partes:** time completo. Este caso ainda não foi medido; o teste cobriu só tarefa pequena.
+
+No time completo, os agentes de planejamento tomaram decisões que o pedido não trazia (formato do arquivo, documento novo no repositório). Por isso o Logos escolhe o caminho mais simples e diz qual escolheu, ou pergunta.
+
 ## Grafo de práticas
 
 <p align="center">
@@ -259,6 +277,22 @@ Ao lado do campo de mensagem há um seletor de modo, como no Claude Code. A esco
 No Automático, estes ainda aparecem na tela para você decidir: apagar arquivos, `git push`, `git reset` e parecidos, baixar da internet (`curl`, `wget`), tubos para `sh` ou `iex`, `ssh`, `sudo`, publicar pacotes e qualquer comando que cite `.env`, segredo, token ou credencial, além de buscas em páginas (WebFetch). Pedidos grandes demais para conferir na tela também não são aprovados sozinhos. Essa lista é uma rede de segurança simples e não substitui o seu julgamento: ela pode deixar passar um comando perigoso escrito de forma incomum. Se o projeto tem dados sensíveis, prefira o modo Perguntar tudo.
 
 Não existe modo que pule todas as permissões: a Ágora nunca usa `--dangerously-skip-permissions` nem `bypassPermissions`.
+
+#### Conversas do chat
+
+O chat guarda as suas conversas. Ao fechar e abrir a Ágora de novo, a última conversa volta de onde parou: as últimas 200 mensagens reaparecem (marcadas como restauradas) e o Claude continua a mesma sessão.
+
+O botão **Conversas**, no topo do chat, abre a lista:
+- **Nova conversa** limpa o chat e começa uma sessão nova do Claude. A conversa atual fica guardada.
+- Clicar em uma conversa da lista abre aquela conversa e retoma a sessão dela. Cada item mostra o título (as primeiras palavras da sua primeira mensagem), a data e o número de mensagens. Conversas longas custam mais para retomar, porque o Claude relê o contexto todo.
+- **×** apaga uma conversa do disco.
+- Enquanto o Claude está respondendo, não dá para trocar de conversa.
+
+Se a sessão guardada não existir mais, a Ágora avisa e começa uma conversa nova, repetindo a sua mensagem uma vez.
+
+- Ficam até 20 conversas, só neste computador, em `.gmk/agora/conversa.json` (fora do Git). O arquivo guarda o texto do chat, então apague-o ou use o **×** se o computador for compartilhado.
+- `gmk-kit agora --nova` apaga todas e começa do zero.
+- Só vale para o chat da Ágora. Sessões abertas direto no terminal continuam com o `claude --resume`, do próprio Claude Code.
 
 ### O fluxo de uma tarefa
 
