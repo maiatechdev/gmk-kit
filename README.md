@@ -141,7 +141,7 @@ Para ajustar, crie `.gmk/protecao.json` (só você deve editar este arquivo; o a
 
 ### Quanto do time chamar
 
-Chamar mais agentes não melhora o resultado de uma tarefa pequena e custa muito mais. Num teste com uma tarefa pequena (exportar o histórico de uma calculadora em CSV, com testes), repetido três vezes por variante:
+Chamar mais agentes não melhorou o resultado nas duas tarefas medidas e custou muito mais. Primeiro teste, com uma tarefa pequena (exportar o histórico de uma calculadora em CSV, com testes), repetido três vezes por variante:
 
 | Fluxo | Custo médio | Nota média (0 a 100) |
 |---|---|---|
@@ -154,11 +154,21 @@ O `/gmk:ciclo` foi medido duas vezes na mesma tarefa. A primeira custou R$ 43,00
 
 A fase da story foi mantida como está, mesmo cara: foi nela que o `po` abriu o arquivo no Excel e viu que `6 / 3` vira uma data, um erro que passaria despercebido numa validação só de leitura.
 
+Segundo teste, com uma tarefa média e deixada em aberto de propósito: aceitar expressões como `2 + 3 * (4 - 1)` e salvar e carregar o histórico em arquivo. Só os nomes dos três métodos foram fixados. O resultado foi corrigido por 32 testes escondidos, que os agentes não viam, e as rodadas foram feitas em sessões novas, três por variante:
+
+| Fluxo | Custo médio | Acertos nos 32 testes escondidos | Nota média (0 a 100) |
+|---|---|---|---|
+| Um agente só, sem subagentes | R$ 4,30 | 32 nas 3 rodadas | 94 |
+| Só `dev` e `qa` | R$ 15,33 (3,6 vezes) | 32 nas 3 rodadas | 95 |
+| Time completo, do `analista` ao `qa` | R$ 35,44 (8,2 vezes) | 32 nas 3 rodadas | 97 |
+
+Todas as variantes passaram em tudo, então o gabarito não separou a qualidade: a tarefa não foi difícil o bastante para o agente único errar. A nota tem 40 pontos do gabarito e 60 avaliados por mim a partir do código, dos testes e da documentação, sem relatório de todas as rodadas, e a diferença de três pontos está dentro da margem dessa avaliação. O time completo deixou brief, PRD, arquitetura, story e gate em `docs/` e o dobro de testes, o que ajuda quem for manter o projeto e não aparece na nota. O tempo da telemetria é aproximado: o agente único levou cerca de 1,5 minuto e os demais de 13 a 24 minutos (uma sessão do time completo ficou parada e foi descartada).
+
 A regra que o Logos segue no chat da Ágora, e que serve também para você pedir no terminal:
 
 - **Pedido pequeno e claro** (um método, uma correção, um texto): um agente só.
 - **Mudança de código que precisa de revisão independente:** `dev` e `qa`. A revisão é onde está o ganho de qualidade; no teste, o `qa` abriu o CSV no Excel e achou problemas que o agente único só apontou como risco.
-- **Pedido ambíguo, grande ou que mexe em várias partes:** time completo. Este caso ainda não foi medido; o teste cobriu só tarefa pequena.
+- **Pedido ambíguo, grande ou que mexe em várias partes:** comece por `dev` e `qa`, ou por um agente só se o resultado for fácil de conferir. O time completo não superou essas opções nas duas tarefas medidas e custou de 6 a 8 vezes mais; use quando você quiser os documentos de planejamento (brief, PRD, arquitetura, story), não por esperar uma nota melhor. Tarefas muito maiores do que as medidas não foram testadas.
 
 No time completo, os agentes de planejamento tomaram decisões que o pedido não trazia (formato do arquivo, documento novo no repositório). Por isso o Logos escolhe o caminho mais simples e diz qual escolheu, ou pergunta.
 
