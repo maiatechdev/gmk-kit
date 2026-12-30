@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-e0b15a" alt="Licença MIT">
   <img src="https://img.shields.io/badge/Agent%20Skills-compat%C3%ADvel-5fc4b8" alt="Formato Agent Skills">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.19.0-181f35" alt="Versão 0.19.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.20.0-181f35" alt="Versão 0.20.0">
   <img src="https://img.shields.io/badge/idioma-pt--BR-181f35" alt="Em português">
 </p>
 
@@ -37,17 +37,33 @@ Escolha a sua ferramenta. O modelo (Claude, GPT, Gemini e outros) é o que ela e
 | Antigravity | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` |
 | Gemini CLI | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` |
 | OpenCode | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` |
-| Claude Code | plugin (abaixo) | `/gmk:sm` |
+| Claude Code | `npx github:maiatechdev/gmk-kit` ou plugin (abaixo) | `/gmk:sm` |
 
-### Com npx
+### Instalação em um comando
 
-Na pasta do seu projeto (precisa do Git e do Node.js 18+):
+Na pasta do seu projeto (precisa do Node.js 18+):
 
 ```bash
 npx github:maiatechdev/gmk-kit
 ```
 
-Os agentes vão para `.agents/skills/`, no formato Agent Skills, e o grafo para `.gmk/`. Depois peça, por exemplo:
+Um assistente abre no terminal, com caixas de seleção:
+
+1. **Ferramentas:** marque as que você usa (Claude Code, Codex, Cursor, GitHub Copilot, Antigravity, Gemini CLI, OpenCode). Pode marcar mais de uma.
+2. **Stack:** o projeto já tem uma? O assistente lê os arquivos de projeto (`package.json`, `.csproj`, `pyproject.toml`, `go.mod` e parecidos) e propõe a que achou. Você pode confirmar, descrever a sua ou **deixar os agentes decidirem**: nesse caso o arquiteto propõe duas ou três opções, registra a escolhida em `docs/adr/` e espera a sua aprovação.
+3. **Claude Code:** instala o plugin neste projeto, para todos os seus projetos ou só mostra os comandos.
+
+O resultado: os agentes em `.agents/skills/` (formato Agent Skills) e o grafo em `.gmk/` para as ferramentas que não são o Claude Code, o plugin no Claude Code, e um bloco no arquivo de contexto de cada ferramenta (`CLAUDE.md`, `AGENTS.md` ou `GEMINI.md`) com a stack. O bloco fica entre marcadores `GMK:INÍCIO` e `GMK:FIM`: rodar de novo troca só ele e não mexe no resto do arquivo.
+
+Sem terminal interativo (scripts, CI), use opções e nada é perguntado:
+
+```bash
+npx github:maiatechdev/gmk-kit . --ferramentas=codex,gemini --stack=auto
+```
+
+`--stack` aceita `auto`, `decidir` ou o texto da stack; `--plugin=projeto|usuario|manual` vale para o Claude Code. `--ajuda` lista tudo. Sem `--ferramentas`, o comportamento antigo continua: instala os agentes em `.agents/skills/`.
+
+Depois peça, por exemplo:
 
 ```text
 use a skill gmk-sm para rascunhar uma lista de tarefas com criar, concluir e excluir
