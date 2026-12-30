@@ -2,6 +2,11 @@
 
 Para versões anteriores à 0.18.0, veja o histórico do Git.
 
+## 0.22.0
+
+- **Desinstalar:** `npx github:maiatechdev/gmk-kit desinstalar [pasta]` mostra o que removeria; com `--sim` remove os agentes e skills, o script do grafo, o bloco do GMK nos arquivos de contexto, as regras que continuam iguais ao modelo, os hooks da Ágora e o plugin do projeto. O que você alterou fica. As lições e aprovações em `.gmk/knowledge` ficam, a não ser com `--tudo`.
+- Guia do testador beta (`BETA.md`), modelo de issue "Problema no beta" e seção de limites e privacidade no README.
+
 ## 0.21.1
 
 - Título do instalador com letras mais grossas e as cores da identidade do kit (creme, dourado e cinza-azulado, com o verde-água só como detalhe). Antes o gradiente era colorido demais.

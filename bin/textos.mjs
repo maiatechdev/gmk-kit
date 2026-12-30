@@ -269,3 +269,76 @@ const T = {
 }
 
 export const criarT = idioma => T[idioma] || T.pt
+
+const D = {
+  pt: {
+    titulo: 'Desinstalar o GMK Kit',
+    nada: 'Não encontrei nada do GMK Kit nesta pasta.',
+    vaiRemover: 'Vai remover',
+    mantido: 'Vai manter',
+    skills: n => `${n} agentes e skills em .agents/skills`,
+    scripts: 'o script do grafo em .gmk/scripts',
+    tudo: 'a pasta .gmk inteira (lições, aprovações e dados da Ágora)',
+    bloco: a => `o bloco do GMK em ${a}`,
+    regras: n => `${n} regras em .claude/rules`,
+    hooks: 'os hooks da Ágora em .claude/settings.local.json',
+    plugin: 'o plugin gmk do Claude Code (neste projeto)',
+    manterConhecimento: '.gmk/knowledge (suas lições e aprovações; use --tudo para apagar)',
+    manterAlterada: n => `${n} (foi alterado por você)`,
+    simulacao: 'Nada foi removido. Rode de novo com --sim para aplicar.',
+    confirmar: 'Remover?',
+    sim: 'Sim', cancelar: 'Cancelar',
+    cancelado: 'Nada foi removido.',
+    feito: 'GMK Kit removido desta pasta.',
+    pluginManual: 'Para tirar o plugin, rode:',
+    pluginUsuario: 'Se instalou o plugin para todos os projetos, rode também: claude plugin uninstall gmk@gmk-kit',
+    pluginResto: 'As skills impeccable e taste-skill, instaladas junto com o plugin, continuam. Remova com: claude plugin uninstall impeccable@gmk-kit e claude plugin uninstall taste-skill@gmk-kit'
+  },
+  en: {
+    titulo: 'Uninstall GMK Kit',
+    nada: 'Nothing from GMK Kit was found in this folder.',
+    vaiRemover: 'Will remove',
+    mantido: 'Will keep',
+    skills: n => `${n} agents and skills in .agents/skills`,
+    scripts: 'the graph script in .gmk/scripts',
+    tudo: 'the whole .gmk folder (lessons, approvals and Ágora data)',
+    bloco: a => `the GMK block in ${a}`,
+    regras: n => `${n} rules in .claude/rules`,
+    hooks: 'the Ágora hooks in .claude/settings.local.json',
+    plugin: 'the gmk plugin in Claude Code (in this project)',
+    manterConhecimento: '.gmk/knowledge (your lessons and approvals; use --tudo to delete)',
+    manterAlterada: n => `${n} (you changed it)`,
+    simulacao: 'Nothing was removed. Run again with --sim to apply.',
+    confirmar: 'Remove?',
+    sim: 'Yes', cancelar: 'Cancel',
+    cancelado: 'Nothing was removed.',
+    feito: 'GMK Kit removed from this folder.',
+    pluginManual: 'To remove the plugin, run:',
+    pluginUsuario: 'If you installed the plugin for all projects, also run: claude plugin uninstall gmk@gmk-kit',
+    pluginResto: 'The impeccable and taste-skill skills, installed with the plugin, remain. Remove them with: claude plugin uninstall impeccable@gmk-kit and claude plugin uninstall taste-skill@gmk-kit'
+  },
+  es: {
+    titulo: 'Desinstalar GMK Kit',
+    nada: 'No encontré nada de GMK Kit en esta carpeta.',
+    vaiRemover: 'Va a eliminar',
+    mantido: 'Va a mantener',
+    skills: n => `${n} agentes y skills en .agents/skills`,
+    scripts: 'el script del grafo en .gmk/scripts',
+    tudo: 'toda la carpeta .gmk (lecciones, aprobaciones y datos de Ágora)',
+    bloco: a => `el bloque de GMK en ${a}`,
+    regras: n => `${n} reglas en .claude/rules`,
+    hooks: 'los hooks de Ágora en .claude/settings.local.json',
+    plugin: 'el plugin gmk de Claude Code (en este proyecto)',
+    manterConhecimento: '.gmk/knowledge (sus lecciones y aprobaciones; use --tudo para borrar)',
+    manterAlterada: n => `${n} (usted lo modificó)`,
+    simulacao: 'No se eliminó nada. Ejecute de nuevo con --sim para aplicar.',
+    confirmar: '¿Eliminar?',
+    sim: 'Sí', cancelar: 'Cancelar',
+    cancelado: 'No se eliminó nada.',
+    feito: 'GMK Kit eliminado de esta carpeta.',
+    pluginManual: 'Para quitar el plugin, ejecute:',
+    pluginUsuario: 'Si instaló el plugin para todos los proyectos, ejecute también: claude plugin uninstall gmk@gmk-kit',
+    pluginResto: 'Las skills impeccable y taste-skill, instaladas con el plugin, siguen. Quítelas con: claude plugin uninstall impeccable@gmk-kit y claude plugin uninstall taste-skill@gmk-kit'
+  }
+}
+export const criarD = idioma => D[idioma] || D.pt

@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-e0b15a" alt="Licença MIT">
   <img src="https://img.shields.io/badge/Agent%20Skills-compat%C3%ADvel-5fc4b8" alt="Formato Agent Skills">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.21.1-181f35" alt="Versão 0.21.1">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.22.0-181f35" alt="Versão 0.22.0">
   <img src="https://img.shields.io/badge/idioma-pt--BR-181f35" alt="Em português">
 </p>
 
@@ -391,9 +391,18 @@ A constelação de práticas também abre sozinha com `node .gmk/scripts/grafo.m
 | `impeccable` | design e auditoria de interfaces | [pbakaus/impeccable](https://github.com/pbakaus/impeccable), Apache-2.0 |
 | `taste-skill` | páginas sem cara de template | [Leonxlnx/taste-skill](https://github.com/Leonxlnx/taste-skill), MIT |
 
+## Beta, limites e privacidade
+
+O kit está em beta. O [guia do testador](BETA.md) diz o que testar, como reportar e como remover; o [SEGURANCA.md](SEGURANCA.md) explica o que o kit faz na sua máquina. Em resumo:
+
+- **Testado:** o assistente de instalação no Windows com o Claude Code, e o Claude Code com a Ágora em uso real.
+- **Pouco ou não testado:** Linux (só em ambiente de teste), macOS, Node 18 (o mínimo declarado, mas o desenvolvimento foi na 22) e o uso dos agentes dentro de Codex, Cursor, GitHub Copilot, Antigravity, Gemini CLI e OpenCode.
+- **Privacidade:** o kit não envia dados para lugar nenhum e não tem telemetria própria. A Ágora escuta só em `127.0.0.1`, e o que ela registra fica no seu projeto, em `.gmk/`.
+- **Remover:** `npx github:maiatechdev/gmk-kit desinstalar` mostra o que seria removido; com `--sim` remove.
+
 ## Estado do projeto
 
-Em desenvolvimento ativo, versão 0.21. O que mudou em cada versão está no [registro de mudanças](CHANGELOG.md). Ideias, problemas e sugestões de lições são bem-vindos nas issues.
+Em desenvolvimento ativo, versão 0.22. O que mudou em cada versão está no [registro de mudanças](CHANGELOG.md). Ideias, problemas e sugestões de lições são bem-vindos nas issues.
 
 ## Créditos e licença
 

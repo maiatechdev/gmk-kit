@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Guia do testador beta
+    url: https://github.com/maiatechdev/gmk-kit/blob/main/BETA.md
+    about: O que testar, como instalar e como remover.

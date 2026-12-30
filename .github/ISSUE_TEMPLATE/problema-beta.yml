@@ -1,0 +1,54 @@
+name: Problema no beta
+description: Algo não funcionou como esperado
+labels: [beta]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por testar. Não cole conversas, chaves, tokens, e-mails nem o conteúdo de `.env`.
+  - type: input
+    id: versao
+    attributes:
+      label: Versão do GMK Kit
+      description: O número que o título do instalador mostra, por exemplo 0.22.0
+    validations:
+      required: true
+  - type: input
+    id: sistema
+    attributes:
+      label: Sistema e versão do Node
+      placeholder: Windows 11, Node 22
+    validations:
+      required: true
+  - type: dropdown
+    id: ferramenta
+    attributes:
+      label: Ferramenta de IA
+      options: [Claude Code, Codex, Cursor, GitHub Copilot, Antigravity, Gemini CLI, OpenCode, Outra]
+    validations:
+      required: true
+  - type: input
+    id: versao-ferramenta
+    attributes:
+      label: Versão da ferramenta
+      description: Por exemplo, o resultado de `claude --version`
+  - type: dropdown
+    id: parte
+    attributes:
+      label: Em que parte
+      options: [Instalador, Desinstalador, Agentes e comandos, Ágora (escritório), Chat da Ágora, Gastos, Outra]
+    validations:
+      required: true
+  - type: textarea
+    id: passos
+    attributes:
+      label: O que você fez e o que esperava
+    validations:
+      required: true
+  - type: textarea
+    id: aconteceu
+    attributes:
+      label: O que aconteceu
+      description: Mensagem de erro e, se ajudar, um print. Apague o que for sensível.
+    validations:
+      required: true

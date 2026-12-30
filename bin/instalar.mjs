@@ -39,12 +39,22 @@ Opções (modo sem perguntas):
   --regras            Claude Code: copia as regras por tipo de arquivo para .claude/rules/
   --sim               não pergunta nada, usa o que as opções definem
 
-Outros:  npx github:maiatechdev/gmk-kit agora [pasta]   abre a Ágora, o escritório 3D`
+Outros:  npx github:maiatechdev/gmk-kit agora [pasta]         abre a Ágora, o escritório 3D
+         npx github:maiatechdev/gmk-kit desinstalar [pasta]   mostra o que removeria; com --sim remove (--tudo apaga também as lições)`
 
 const args = process.argv.slice(2)
 if (args[0] === 'agora') {
   const { agora } = await import('../plugins/gmk/agora/servidor.mjs')
   agora(args.slice(1))
+} else if (args[0] === 'desinstalar') {
+  const { desinstalar } = await import('./desinstalar.mjs')
+  const resto = args.slice(1)
+  const destino = resolve(resto.find(a => !a.startsWith('-')) || '.')
+  if (!existsSync(destino)) {
+    console.error('Pasta não encontrada / Folder not found: ' + destino)
+    process.exit(1)
+  }
+  await desinstalar({ destino, origem, sim: resto.includes('--sim'), tudo: resto.includes('--tudo'), idioma: resto.find(a => a.startsWith('--idioma='))?.slice(9) })
 } else await principal()
 
 async function principal() {
