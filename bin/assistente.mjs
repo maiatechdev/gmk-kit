@@ -1,10 +1,16 @@
-// Perguntas no terminal, sem dependências: escolha única, múltipla e texto.
+// Perguntas no terminal, sem dependências: escolha única, múltipla e texto, mais o título e os quadros.
 import { createInterface, emitKeypressEvents } from 'node:readline'
+import { criarT } from './textos.mjs'
+
+let T = criarT('pt')
+export const definirIdioma = id => { T = criarT(id) }
 
 const colorido = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR
 const verdadeira = colorido && (/truecolor|24bit/i.test(process.env.COLORTERM || '') || Boolean(process.env.WT_SESSION) || process.env.TERM_PROGRAM === 'vscode')
 const cor = (n, t) => (colorido ? `\x1b[${n}m${t}\x1b[0m` : t)
 const rgb = (r, g, b, t) => (verdadeira ? `\x1b[38;2;${r};${g};${b}m${t}\x1b[0m` : cor(33, t))
+const sem = t => t.replace(/\x1b\[[0-9;]*m/g, '')
+
 export const dim = t => cor(2, t)
 export const forte = t => cor(1, t)
 export const ouro = t => cor(33, t)
@@ -12,33 +18,77 @@ export const verde = t => cor(32, t)
 export const agua = t => rgb(95, 196, 184, t)
 export const ouroVivo = t => rgb(224, 177, 90, t)
 
-// Letras do título, desenhadas aqui: cada # vira um bloco duplo.
+// Letras desenhadas em pixels (# é aceso). Cada linha de texto mostra dois pixels, com meios-blocos.
 const LETRAS = {
-  G: [' ##### ', '##     ', '##  ###', '##   ##', ' ##### '],
-  M: ['##   ##', '### ###', '## # ##', '##   ##', '##   ##'],
-  K: ['##  ## ', '## ##  ', '####   ', '## ##  ', '##  ## ']
+  G: ['  ######  ', ' ##    ## ', '##      ##', '##        ', '##        ', '##   #####', '##      ##', '##      ##', ' ##    ## ', '  ######  '],
+  M: ['##       ##', '###     ###', '####   ####', '## ## ## ##', '##  ###  ##', '##   #   ##', '##       ##', '##       ##', '##       ##', '##       ##'],
+  K: ['##     ##', '##    ## ', '##   ##  ', '##  ##   ', '#####    ', '#####    ', '##  ##   ', '##   ##  ', '##    ## ', '##     ##']
 }
+
+// Filósofo em pixels: p pele, b barba, t toga, g louro, e olho.
+const FILOSOFO = [
+  '...ggggg...',
+  '..gpppppg..',
+  '.pppepeppp.',
+  '.ppppppppp.',
+  '.bbbbbbbbb.',
+  '..bbbbbbb..',
+  'tttbbbbbttt',
+  'ttttbbbtttt',
+  'ttttttttttt',
+  'ttttttttttt'
+]
+const PALETA = { p: [236, 196, 160], b: [232, 232, 238], t: [95, 196, 184], g: [224, 177, 90], e: [24, 31, 53] }
+
+// Os dez do time, cada um com uma cor.
+const TIME = [
+  ['Sócrates', [224, 177, 90]], ['Platão', [200, 160, 220]], ['Aristóteles', [140, 180, 230]], ['Zenão', [120, 200, 170]], ['Pitágoras', [230, 140, 120]],
+  ['Epicuro', [240, 190, 120]], ['Kepler', [150, 200, 240]], ['Arquimedes', [170, 220, 150]], ['Galileu', [220, 150, 190]], ['Heráclito', [240, 130, 100]]
+]
+
 const mistura = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
+const fgbg = (f, b, ch) => `\x1b[38;2;${f.join(';')}${b ? `;48;2;${b.join(';')}` : ''}m${ch}\x1b[0m`
 
-// Título grande em gradiente do dourado ao verde-água, com a versão e a linha de apresentação.
-export function banner(versao) {
-  const linhas = [0, 1, 2, 3, 4].map(r => 'GMK'.split('').map(l => LETRAS[l][r]).join('   ').replace(/#/g, '█'))
-  const larg = Math.max(...linhas.map(l => l.length))
-  const cores = [[224, 177, 90], [95, 196, 184]]
-  const pintada = linhas.map(l => [...l.replace(/█/g, '██').padEnd(larg * 2)].map((ch, x) => {
-    if (ch === ' ') return ' '
-    const [r, g, b] = mistura(cores[0], cores[1], x / (larg * 2))
-    return rgb(r, g, b, ch)
-  }).join(''))
-  const regua = dim('─'.repeat(Math.min(larg * 2, (process.stdout.columns || 80) - 2)))
-  console.log(`\n${pintada.map(l => '  ' + l).join('\n')}\n\n  ${forte('Kit de agentes por papel')} ${dim('·')} ${agua('grafo de práticas')} ${dim('· versão ' + versao)}\n  ${regua}\n`)
+function pixelsDoTitulo() {
+  const letras = ['G', 'M', 'K'].map(l => LETRAS[l])
+  return LETRAS.G.map((_, r) => letras.map(l => l[r]).join('  '))
 }
 
-export const etapa = (n, titulo) => console.log(`\n  ${ouroVivo('Etapa ' + n)} ${dim('·')} ${forte(titulo)}`)
+// Título grande em gradiente, o filósofo ao lado, o time e a versão.
+export function banner(versao) {
+  const pix = pixelsDoTitulo()
+  const largura = pix[0].length
+  const c0 = [224, 177, 90]
+  const c1 = [95, 196, 184]
+  const linhas = []
+  for (let k = 0; k < 5; k++) {
+    let l = ''
+    for (let x = 0; x < largura; x++) {
+      const topo = pix[2 * k][x] === '#'
+      const base = pix[2 * k + 1][x] === '#'
+      const ch = topo && base ? '█' : topo ? '▀' : base ? '▄' : ' '
+      const [r, g, b] = mistura(c0, c1, x / largura)
+      l += ch === ' ' ? ' ' : rgb(r, g, b, ch)
+    }
+    if (verdadeira) {
+      l += '    '
+      for (let x = 0; x < FILOSOFO[0].length; x++) {
+        const t = PALETA[FILOSOFO[2 * k][x]]
+        const b = PALETA[FILOSOFO[2 * k + 1][x]]
+        l += t && b ? fgbg(t, b, '▀') : t ? fgbg(t, null, '▀') : b ? fgbg(b, null, '▄') : ' '
+      }
+    }
+    linhas.push('  ' + l)
+  }
+  const nomes = (de, ate) => TIME.slice(de, ate).map(([n, c]) => rgb(c[0], c[1], c[2], n)).join(dim(' · '))
+  const regua = dim('─'.repeat(Math.min(largura + 4 + FILOSOFO[0].length, (process.stdout.columns || 80) - 4)))
+  console.log(`\n${linhas.join('\n')}\n\n  ${forte(T.tagline)} ${dim('·')} ${agua(T.tagline2)} ${dim('· ' + T.versao(versao))}\n  ${nomes(0, 5)}\n  ${nomes(5, 10)}\n  ${regua}\n`)
+}
+
+export const etapa = (n, titulo) => console.log(`\n  ${ouroVivo((n ? n + ' ' : '') + '·')} ${forte(titulo)}`)
 
 // Quadro simples com título, para o resumo e o fim.
 export function quadro(titulo, linhas) {
-  const sem = t => t.replace(/\x1b\[[0-9;]*m/g, '')
   const nt = sem(titulo).length
   const w = Math.max(nt + 2, ...linhas.map(l => sem(l).length))
   console.log(dim('  ╭─ ') + forte(titulo) + dim(' ' + '─'.repeat(w - nt - 1) + '╮'))
@@ -50,7 +100,7 @@ export const interativo = () => Boolean(process.stdin.isTTY && process.stdout.is
 
 function cancelar() {
   process.stdout.write('\x1b[?25h\n')
-  console.log('Instalação cancelada. Nada foi alterado.')
+  console.log(T.cancelado)
   process.exit(130)
 }
 
@@ -69,7 +119,7 @@ function lista(pergunta, opcoes, { multi = false, marcadas = [] } = {}) {
 
     const desenhar = () => {
       if (linhas) out.write(`\x1b[${linhas}A`)
-      const l = ['  ' + forte(pergunta) + (multi ? dim('  (Espaço marca, Enter confirma)') : dim('  (setas e Enter)'))]
+      const l = ['  ' + forte(pergunta) + dim('  ' + (multi ? T.dicaMulti : T.dicaUnica))]
       opcoes.forEach((o, n) => {
         const ativo = n === i
         const caixa = multi ? (sel.has(n) ? verde('[x] ') : '[ ] ') : ''
@@ -90,7 +140,7 @@ function lista(pergunta, opcoes, { multi = false, marcadas = [] } = {}) {
       out.write('\x1b[?25h')
       const nomes = multi ? valor.map(n => opcoes[n].rotulo).join(', ') : opcoes[valor].rotulo
       out.write(`\x1b[${linhas}A` + Array(linhas).fill('\x1b[2K').join('\n') + `\x1b[${linhas - 1}A\r`)
-      out.write(`  ${forte(pergunta)} ${agua(nomes || 'nenhuma')}\n`)
+      out.write(`  ${forte(pergunta)} ${agua(nomes || T.nenhuma)}\n`)
       resolve(valor)
     }
     const tecla = (_, k = {}) => {
@@ -101,7 +151,7 @@ function lista(pergunta, opcoes, { multi = false, marcadas = [] } = {}) {
       else if (multi && k.name === 'a') opcoes.forEach((_, n) => sel.add(n))
       else if (k.name === 'return') {
         if (multi) {
-          if (!sel.size) aviso = 'Marque pelo menos uma opção com Espaço.'
+          if (!sel.size) aviso = T.marqueUma
           else return fim([...sel].sort((a, b) => a - b))
         } else return fim(i)
       }

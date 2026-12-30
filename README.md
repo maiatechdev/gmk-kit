@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-e0b15a" alt="Licença MIT">
   <img src="https://img.shields.io/badge/Agent%20Skills-compat%C3%ADvel-5fc4b8" alt="Formato Agent Skills">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.20.0-181f35" alt="Versão 0.20.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.21.0-181f35" alt="Versão 0.21.0">
   <img src="https://img.shields.io/badge/idioma-pt--BR-181f35" alt="Em português">
 </p>
 
@@ -47,21 +47,24 @@ Na pasta do seu projeto (precisa do Node.js 18+):
 npx github:maiatechdev/gmk-kit
 ```
 
-Um assistente abre no terminal, com caixas de seleção:
+Um assistente abre no terminal, com o título do kit e caixas de seleção:
 
-1. **Ferramentas:** marque as que você usa (Claude Code, Codex, Cursor, GitHub Copilot, Antigravity, Gemini CLI, OpenCode). Pode marcar mais de uma.
-2. **Stack:** o projeto já tem uma? O assistente lê os arquivos de projeto (`package.json`, `.csproj`, `pyproject.toml`, `go.mod` e parecidos) e propõe a que achou. Você pode confirmar, descrever a sua ou **deixar os agentes decidirem**: nesse caso o arquiteto propõe duas ou três opções, registra a escolhida em `docs/adr/` e espera a sua aprovação.
-3. **Claude Code:** instala o plugin neste projeto, para todos os seus projetos ou só mostra os comandos.
+1. **Idioma:** Português, English ou Español. Vale para o instalador e para a língua em que os agentes respondem (os arquivos do kit continuam em português).
+2. **Tipo de projeto:** novo ou existente. Em projeto existente, os agentes leem o que já há e seguem os padrões atuais, e o arquiteto pode mapear o sistema antes de mudar código.
+3. **Ferramentas:** marque as que você usa (Claude Code, Codex, Cursor, GitHub Copilot, Antigravity, Gemini CLI, OpenCode). Pode marcar mais de uma.
+4. **Stack:** o assistente lê os arquivos de projeto (`package.json`, `.csproj`, `pyproject.toml`, `go.mod` e parecidos) e propõe a que achou. Você pode confirmar, descrever a sua ou **deixar os agentes decidirem**: nesse caso o arquiteto propõe duas ou três opções, registra a escolhida em `docs/adr/` e espera a sua aprovação.
+5. **Modo de trabalho:** assistido (pedem aprovação a cada etapa do ciclo), equilibrado (padrão: fazem o rotineiro e perguntam nas decisões) ou autônomo (seguem o ciclo e só param em decisões e antes de publicar). A confirmação antes de publicar vale nos três.
+6. **Claude Code:** instala o plugin neste projeto, para todos os seus projetos ou só mostra os comandos, e copia as regras por tipo de arquivo para `.claude/rules/`.
 
-O resultado: os agentes em `.agents/skills/` (formato Agent Skills) e o grafo em `.gmk/` para as ferramentas que não são o Claude Code, o plugin no Claude Code, e um bloco no arquivo de contexto de cada ferramenta (`CLAUDE.md`, `AGENTS.md` ou `GEMINI.md`) com a stack. O bloco fica entre marcadores `GMK:INÍCIO` e `GMK:FIM`: rodar de novo troca só ele e não mexe no resto do arquivo.
+O resultado: os agentes em `.agents/skills/` (formato Agent Skills) e o grafo em `.gmk/` para as ferramentas que não são o Claude Code, o plugin no Claude Code, e um bloco no arquivo de contexto de cada ferramenta (`CLAUDE.md`, `AGENTS.md` ou `GEMINI.md`) com o idioma, o tipo de projeto, a stack e o modo. O bloco fica entre marcadores `GMK:INÍCIO` e `GMK:FIM`: rodar de novo troca só ele e não mexe no resto do arquivo.
 
 Sem terminal interativo (scripts, CI), use opções e nada é perguntado:
 
 ```bash
-npx github:maiatechdev/gmk-kit . --ferramentas=codex,gemini --stack=auto
+npx github:maiatechdev/gmk-kit . --ferramentas=codex,gemini --idioma=en --tipo=existente --stack=auto --modo=equilibrado
 ```
 
-`--stack` aceita `auto`, `decidir` ou o texto da stack; `--plugin=projeto|usuario|manual` vale para o Claude Code. `--ajuda` lista tudo. Sem `--ferramentas`, o comportamento antigo continua: instala os agentes em `.agents/skills/`.
+`--stack` aceita `auto`, `decidir` ou o texto da stack; `--plugin=projeto|usuario|manual` e `--regras` valem para o Claude Code. `--ajuda` lista tudo. Sem `--ferramentas`, o comportamento antigo continua: instala os agentes em `.agents/skills/`.
 
 Depois peça, por exemplo:
 
