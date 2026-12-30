@@ -89,7 +89,7 @@ function otel(){
  const cmp=est&&est.total>0?(cobre?` A estimativa da Ágora para o mesmo período é ${usd(est.total)}.`:` Os dados reais começaram a chegar depois do início ${per==='dia'?'de hoje':'deste período'}, então ainda não dá para comparar com a estimativa (${usd(est.total)} no período inteiro).`):'';
  return `<h2>Custo informado pelo Claude Code · ${nome}</h2><div class="cards"><div class="c"><small>Custo real</small><b>${usd(b.custo)}</b></div><div class="c"><small>Entrada</small><b>${tok(t.input)}</b></div><div class="c"><small>Saída</small><b>${tok(t.output)}</b></div><div class="c"><small>Cache lido</small><b>${tok(t.cacheRead)}</b></div></div>`+
   (ags.length?`<table class="ag nw"><tr><th>Agente</th><th>Custo</th></tr>${ags.map(([a,v])=>`<tr><td>${esc(NOME_AG[a]||a.charAt(0).toUpperCase()+a.slice(1))}</td><td>${usd(v)}</td></tr>`).join('')}</table>`:'')+
-  `<p class="nota">Valores enviados pelo próprio Claude Code, só números. Última atualização às ${new Date(O.ultimo).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}.${cmp}</p>`}
+  `<p class="nota">Valores enviados pelo próprio Claude Code, só números.${b.atribuido>0?` ${usd(b.atribuido)} chegaram com o rótulo genérico "Custom" e foram divididos entre os agentes pelo horário em que cada um trabalhava (estimativa: a telemetria chega em blocos e agentes em paralelo dividem o bloco).`:''} Última atualização às ${new Date(O.ultimo).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}.${cmp}</p>`}
 function outras(){
  const O=D.outras||[];if(!O.length)return'';
  const nome=per==='dia'?'hoje':per==='semana'?'esta semana':'este mês';

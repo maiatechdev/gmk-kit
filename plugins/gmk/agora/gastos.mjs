@@ -207,12 +207,41 @@ function atribuir(entradas, projeto, agora) {
 }
 
 
+// O Claude Code manda o custo dos subagentes com o rótulo genérico "Custom". Aqui o custo é dividido entre os agentes
+// pelo horário em que cada um estava trabalhando (início e fim da chamada, do registro local). É uma estimativa:
+// a telemetria chega em blocos (padrão de 30 s) e agentes em paralelo dividem o bloco em partes iguais.
+const INTERVALO_OTEL = Number(process.env.GMK_OTEL_INTERVALO) || 30000
+export function janelasDeAgentes(reg) {
+  const fins = new Map()
+  for (const r of reg) if (r.k === 'fim' && r.id) fins.set(r.id, r.t)
+  const out = []
+  for (const r of reg) {
+    if (r.k !== 'chamada' || !r.id || !fins.has(r.id) || fins.get(r.id) < r.t) continue
+    out.push({ papel: r.papel, sessao: String(r.sessao ?? '').slice(0, 8), t0: r.t, t1: fins.get(r.id) })
+  }
+  return out
+}
+
+// Devolve [[papel, fração]] para uma linha de custo, ou null se nenhum agente estava ativo naquele bloco.
+export function repartirCusto(l, janelas, intervalo = INTERVALO_OTEL) {
+  const ativas = janelas.filter(j => j.sessao === l.sessao && j.t1 > l.t - intervalo && j.t0 < l.t)
+  if (!ativas.length) return null
+  const fatias = Math.max(1, Math.round(intervalo / 1000)), peso = new Map()
+  for (let i = 0; i < fatias; i++) {
+    const t = l.t - intervalo + (i + 0.5) * 1000
+    const quem = new Set(ativas.filter(j => j.t0 <= t && t < j.t1).map(j => j.papel))
+    for (const p of quem) peso.set(p, (peso.get(p) ?? 0) + 1 / quem.size)
+  }
+  const total = [...peso.values()].reduce((x, y) => x + y, 0)
+  return total > 0 ? [...peso].map(([p, w]) => [p, w / total]) : null
+}
+
 // Custo e tokens informados pelo próprio Claude Code (receptor --otel). Null quando nunca recebemos nada.
-export function resumirOtel(linhas, agora = new Date()) {
+export function resumirOtel(linhas, agora = new Date(), janelas = []) {
   if (!linhas?.length) return null
   const d0 = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate()).getTime()
   const ini = { dia: d0, semana: segunda(new Date(d0)).getTime(), mes: new Date(agora.getFullYear(), agora.getMonth(), 1).getTime() }
-  const novo = () => ({ custo: 0, tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, agentes: {}, modelos: {} })
+  const novo = () => ({ custo: 0, atribuido: 0, tokens: { input: 0, output: 0, cacheRead: 0, cacheCreation: 0 }, agentes: {}, modelos: {} })
   const out = { dia: novo(), semana: novo(), mes: novo(), ultimo: 0, primeiro: Infinity }
   for (const l of linhas) {
     if (l.t > out.ultimo) out.ultimo = l.t
@@ -222,8 +251,14 @@ export function resumirOtel(linhas, agora = new Date()) {
       const b = out[p]
       if (l.k === 'custo') {
         b.custo += l.v
-        const ag = l.agente || 'principal'
-        b.agentes[ag] = (b.agentes[ag] ?? 0) + l.v
+        const rep = janelas.length && /^custom$/i.test(l.agente) ? repartirCusto(l, janelas) : null
+        if (rep) {
+          for (const [papel, w] of rep) b.agentes[papel] = (b.agentes[papel] ?? 0) + l.v * w
+          b.atribuido += l.v
+        } else {
+          const ag = l.agente || 'principal'
+          b.agentes[ag] = (b.agentes[ag] ?? 0) + l.v
+        }
         if (l.modelo) b.modelos[l.modelo] = (b.modelos[l.modelo] ?? 0) + l.v
       } else if (l.tipo in b.tokens) b.tokens[l.tipo] += l.v
     }
@@ -283,7 +318,7 @@ export async function calcularUso({ projeto, escopo = 'projeto', agora = new Dat
     dias: serie(dias, 30, 'dia'), semanas: serie(semanas, 12, 'semana'), meses: serie(meses, 12, 'mes'),
     ...atribuir([...vistos.values()], projeto, agora),
     outras: await lerOutras({ projeto, escopo, agora }).catch(() => []),
-    otel: resumirOtel(lerOtel(projeto), agora),
+    otel: resumirOtel(lerOtel(projeto), agora, janelasDeAgentes(lerRegistro(projeto))),
   }
 }
 

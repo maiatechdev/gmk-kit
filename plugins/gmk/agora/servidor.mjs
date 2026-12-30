@@ -80,7 +80,15 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
   const MODOS = { perguntar: 'default', editar: 'acceptEdits', plano: 'plan', automatico: 'acceptEdits' }
   const disponiveis = aprovar ? Object.keys(MODOS) : Object.keys(MODOS).filter(m => m !== 'automatico')
   let modo = editar ? 'editar' : 'perguntar'
-  let filho = null
+  // Modelo do chat. "padrao" não passa --model (vale o que o Claude Code usa). Os subagentes herdam o modelo escolhido.
+  const MODELOS = { sonnet: 'sonnet', haiku: 'haiku', opus: 'opus', padrao: null }
+  let modelo = Object.hasOwn(MODELOS, process.env.GMK_AGORA_MODELO ?? '') ? process.env.GMK_AGORA_MODELO : 'sonnet'
+  // Processo persistente: um só Claude fica vivo entre as mensagens (o contexto não é recarregado a cada uma).
+  // GMK_AGORA_PERSISTENTE=0 volta a uma chamada por mensagem. Se a versão do Claude não aceitar, a Ágora volta sozinha.
+  let persistente = process.env.GMK_AGORA_PERSISTENTE !== '0'
+  const ociosoMs = (Number(process.env.GMK_AGORA_OCIOSO) || 600) * 1000
+  let proc = null
+  let filho = null // só existe enquanto uma resposta está em andamento
   const conversa = abrirConversa(projeto, { nova })
   let sessao = conversa.sessao() // retomada depois de reabrir a Ágora
   let agenteChat = 'claude'
@@ -152,33 +160,165 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
   const chat = (de, texto, agente = agenteChat) => { conversa.anotar({ de, texto, agente }); emitir({ ev: 'Chat', de, texto, agente }) }
   const ocupado = ocupado => emitir({ ev: 'Chat', de: 'estado', ocupado })
 
-  // Conversa: roda o Claude Code sem tela (claude -p) na pasta observada e continua a mesma sessão.
-  // O texto vai pela entrada padrão, nunca na linha de comando.
-  function conversar(texto, agente, retomada = false) {
-    agenteChat = agente
+  const ESTILO = 'Você está conversando pela Ágora, o escritório visual dos agentes. Responda em português, como um colega de equipe: em linguagem natural, direto e curto, contando o que achou e o que fez. Não cole scripts, comandos, saídas de terminal nem blocos de código a menos que a pessoa peça; esses detalhes ela vê no Claude Code.'
+  // `completo` repete o papel e o estilo; no processo persistente isso só vai na primeira mensagem, o resto já está na conversa.
+  function montarPrompt(texto, agente, completo = true) {
+    if (!completo) return `Mensagem da pessoa:\n${texto}`
     const f = ficha(agente)
-    const estilo = 'Você está conversando pela Ágora, o escritório visual dos agentes. Responda em português, como um colega de equipe: em linguagem natural, direto e curto, contando o que achou e o que fez. Não cole scripts, comandos, saídas de terminal nem blocos de código a menos que a pessoa peça; esses detalhes ela vê no Claude Code.'
-    const prompt = f
-      ? `${estilo}\n\nNesta conversa você é ${f.nome} (${agente}). Siga a ficha abaixo.\n\n<ficha>\n${f.corpo}\n</ficha>\n\nMensagem da pessoa:\n${texto}`
-      : `${estilo}\n\nNesta conversa você é o Logos, o orquestrador da equipe de agentes GMK: coordena os agentes e fala com a pessoa em nome do time. Ajuste o tamanho do fluxo ao pedido: se for pequeno e claro, faça você mesmo; se for mudança de código que precisa de revisão, chame só o dev e o qa; use o time completo apenas quando o pedido for ambíguo, grande ou mexer em várias partes. Se a pessoa pedir um fluxo específico, siga o que ela pediu. Não invente decisões que o pedido não trouxe: escolha o caminho mais simples e diga qual escolheu, ou pergunte.\n\nMensagem da pessoa:\n${texto}`
+    return f
+      ? `${ESTILO}\n\nNesta conversa você é ${f.nome} (${agente}). Siga a ficha abaixo.\n\n<ficha>\n${f.corpo}\n</ficha>\n\nMensagem da pessoa:\n${texto}`
+      : `${ESTILO}\n\nNesta conversa você é o Logos, o orquestrador da equipe de agentes GMK: coordena os agentes e fala com a pessoa em nome do time. Ajuste o tamanho do fluxo ao pedido: se for pequeno e claro, faça você mesmo; se for mudança de código que precisa de revisão, chame só o dev e o qa; use o time completo apenas quando o pedido for ambíguo, grande ou mexer em várias partes. Se a pessoa pedir um fluxo específico, siga o que ela pediu. Não invente decisões que o pedido não trouxe: escolha o caminho mais simples e diga qual escolheu, ou pergunte.\n\nMensagem da pessoa:\n${texto}`
+  }
+  const win = process.platform === 'win32'
+  const matar = c => { if (win) execFile('taskkill', ['/pid', String(c.pid), '/T', '/F'], () => {}); else c.kill('SIGTERM') }
+  const matarJa = c => { try { if (win) execFileSync('taskkill', ['/pid', String(c.pid), '/T', '/F'], { stdio: 'ignore' }); else c.kill('SIGTERM') } catch { /* já saiu */ } }
+  // Com --aprovar, o chat pergunta pela Ágora (botões Aprovar/Negar) em vez de negar sozinho.
+  function prepararMcp(agente, args) {
+    if (!aprovar) return null
+    try {
+      const pasta = mkdtempSync(join(tmpdir(), 'gmk-mcp-'))
+      const cfg = join(pasta, 'mcp.json')
+      writeFileSync(cfg, JSON.stringify({ mcpServers: { gmk_agora: { command: process.execPath, args: [join(aqui, 'permissao-mcp.mjs'), String(porta), String(esperaChat), agente] } } }))
+      args.push('--mcp-config', win ? `"${cfg}"` : cfg, '--permission-prompt-tool', 'mcp__gmk_agora__aprovar')
+      return pasta
+    } catch { return null }
+  }
+  const depurar = process.env.GMK_AGORA_DEPURAR === '1' // só mostra tipos de mensagem, nunca o conteúdo
+
+  // Trata uma mensagem do Claude (igual nos dois modos). `est` guarda o que aconteceu na resposta em andamento.
+  function tratarMsg(m, est) {
+    if (depurar) console.error('[chat] recebi:', m.type, m.subtype ?? '', m.type === 'assistant' ? '(texto: ' + (m.message?.content ?? []).filter(b => b.type === 'text').length + ' bloco(s), pai: ' + m.parent_tool_use_id + ')' : '')
+    if (depurar && m.type === 'user') for (const b of m.message?.content ?? []) if (b?.type === 'tool_result' && b.is_error) {
+      const t = typeof b.content === 'string' ? b.content : (b.content ?? []).map(x => x?.text ?? '').join(' ')
+      const classe = /^Negado por você/.test(t) ? 'negado por você' : /^Sem resposta na Ágora/.test(t) ? 'sem resposta na Ágora' : /^Edição de arquivo não passa/.test(t) ? 'edição fora do modo' : /^A Ágora ainda não mostra/.test(t) ? 'ferramenta que a Ágora não mostra: ' + t.slice(0, 80) : 'outro: ' + t.replace(/\s+/g, ' ').slice(0, 80)
+      console.error('[chat] ferramenta recusada ->', classe)
+    }
+    if (typeof m.session_id === 'string' && /^[0-9a-f-]{36}$/i.test(m.session_id)) { sessao = m.session_id; conversa.definirSessao(sessao); sessoesChat.add(sessao.slice(0, 8)) }
+    if (m.type === 'assistant' && !m.parent_tool_use_id) {
+      for (const b of m.message?.content ?? []) if (b.type === 'text' && b.text?.trim()) { est.respondeu = true; chat('claude', b.text.trim()) }
+    }
+    if (m.type === 'result' && m.is_error && sessao && !est.retomada && /no conversation found|session.*not found/i.test(String(m.result ?? ''))) { est.semSessao = true; return }
+    if (m.type === 'result' && m.is_error) {
+      est.respondeu = true
+      chat('erro', m.result ? String(m.result).slice(0, 400) : 'O Claude terminou com erro.')
+    }
+  }
+  const lerLinha = (l, aoReceber) => {
+    let m
+    try { m = JSON.parse(l) } catch { if (depurar) console.error('[chat] linha que não é JSON:', l.slice(0, 80)); return }
+    aoReceber(m)
+  }
+
+  // Modo persistente: um processo `claude -p --input-format stream-json` fica vivo e recebe cada mensagem pela entrada.
+  // Reinicia (retomando a mesma sessão) quando muda o modo de permissão, o modelo ou o agente da conversa, e depois de um tempo parado.
+  function encerrarProcesso() {
+    const p = proc
+    if (!p) return
+    proc = null
+    p.killedPorNos = true
+    clearTimeout(p.ocioso)
+    try { p.c.stdin.end() } catch { /* já fechou */ }
+    matar(p.c)
+  }
+  function conversarPersistente(texto, agente, retomada = false) {
+    agenteChat = agente
+    const chave = [modo, modelo, agente].join('|')
+    if (proc && proc.chave !== chave) encerrarProcesso()
+    const novo = !proc
+    if (novo) iniciarProcesso(agente, chave)
+    const p = proc
+    clearTimeout(p.ocioso)
+    p.turno = { respondeu: false, semSessao: false, retomada, texto, agente }
+    filho = p.c
+    ocupado(true)
+    const msg = { type: 'user', message: { role: 'user', content: [{ type: 'text', text: montarPrompt(texto, agente, novo) }] } }
+    p.c.stdin.write(JSON.stringify(msg) + '\n')
+  }
+  function iniciarProcesso(agente, chave) {
+    const args = ['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose']
+    if (sessao) args.push('--resume', sessao)
+    // Sempre fixa o modo: sem isso o chat herdaria um modo permissivo (ex.: liberar tudo) das configurações da pessoa.
+    args.push('--permission-mode', MODOS[modo])
+    if (MODELOS[modelo]) args.push('--model', MODELOS[modelo])
+    const pastaMcp = prepararMcp(agente, args)
+    const bin = process.env.GMK_CLAUDE_BIN || 'claude'
+    if (depurar) console.error('[chat] iniciando (persistente):', bin, args.join(' '))
+    const ambiente = { ...process.env, GMK_AGORA_CHAT: '1' }
+    const c = win
+      ? spawn([bin, ...args].join(' '), { cwd: projeto, shell: true, windowsHide: true, env: ambiente })
+      : spawn(bin, args, { cwd: projeto, env: ambiente })
+    const p = proc = { c, chave, turno: null, ocioso: null, resto: '', erro: '', viuSaida: false, killedPorNos: false }
+    inicioFilho = Date.now()
+    const aoReceber = m => {
+      p.viuSaida = true
+      const t = p.turno
+      if (!t) return // mensagem fora de uma resposta (por exemplo, aviso de início)
+      tratarMsg(m, t)
+      if (m.type === 'result' && !t.semSessao) {
+        p.turno = null
+        if (filho === c) filho = null
+        fim = Date.now()
+        ocupado(false)
+        p.ocioso = setTimeout(() => { if (proc === p && !p.turno) encerrarProcesso() }, ociosoMs)
+        p.ocioso.unref?.()
+      }
+    }
+    c.stdout.setEncoding('utf8').on('data', d => {
+      p.resto += d
+      const ls = p.resto.split('\n'); p.resto = ls.pop()
+      ls.forEach(l => lerLinha(l, aoReceber))
+    })
+    c.stderr.setEncoding('utf8').on('data', d => { p.erro = (p.erro + d).slice(-300) })
+    c.stdin.on('error', () => {})
+    c.on('error', e => {
+      chat('erro', e.code === 'ENOENT' ? 'Não encontrei o comando "claude". Ele precisa estar instalado e no PATH.' : 'Não consegui iniciar o Claude: ' + e.message)
+    })
+    c.on('close', codigo => {
+      if (p.resto.trim()) lerLinha(p.resto, aoReceber)
+      if (depurar) console.error('[chat] processo persistente terminou, código', codigo)
+      if (pastaMcp) rmSync(pastaMcp, { recursive: true, force: true })
+      clearTimeout(p.ocioso)
+      if (proc === p) proc = null
+      if (filho === c) filho = null
+      const t = p.turno
+      p.turno = null
+      if (!t) return // saiu parado, sem resposta em andamento
+      fim = Date.now()
+      // a sessão guardada não existe mais: começa uma nova e repete a mensagem uma vez
+      if (!t.retomada && sessao && !p.killedPorNos && (t.semSessao || (codigo && !t.respondeu && /no conversation found/i.test(p.erro)))) {
+        sessao = null; conversa.definirSessao(null)
+        chat('erro', 'Não consegui retomar a conversa anterior. Começando uma conversa nova.')
+        ocupado(false)
+        return conversarPersistente(t.texto, t.agente, true)
+      }
+      // o Claude instalado não aceitou o modo persistente (saiu logo, sem dizer nada): volta a uma chamada por mensagem
+      if (codigo && !t.respondeu && !p.viuSaida && !p.killedPorNos) {
+        persistente = false
+        console.error('[chat] o modo persistente não funcionou com esta versão do Claude; usando uma chamada por mensagem.' + (depurar ? ' erro: ' + p.erro.trim().slice(0, 120) : ''))
+        ocupado(false)
+        return conversarUmaVez(t.texto, t.agente)
+      }
+      if (codigo && !t.respondeu && !p.killedPorNos) chat('erro', 'O Claude saiu com erro' + (p.erro.trim() ? ': ' + p.erro.trim() : '.'))
+      ocupado(false)
+    })
+  }
+  function conversar(texto, agente) {
+    return persistente ? conversarPersistente(texto, agente) : conversarUmaVez(texto, agente)
+  }
+
+  // Conversa de uma chamada por mensagem: roda o Claude Code sem tela (claude -p) na pasta observada e continua a mesma sessão.
+  // O texto vai pela entrada padrão, nunca na linha de comando.
+  function conversarUmaVez(texto, agente, retomada = false) {
+    agenteChat = agente
+    const prompt = montarPrompt(texto, agente, true)
 
     const args = ['-p', '--output-format', 'stream-json', '--verbose']
     if (sessao) args.push('--resume', sessao)
     // Sempre fixa o modo: sem isso o chat herdaria um modo permissivo (ex.: liberar tudo) das configurações da pessoa.
     args.push('--permission-mode', MODOS[modo])
+    if (MODELOS[modelo]) args.push('--model', MODELOS[modelo])
     const bin = process.env.GMK_CLAUDE_BIN || 'claude'
-    const win = process.platform === 'win32'
-    // Com --aprovar, o chat pergunta pela Ágora (botões Aprovar/Negar) em vez de negar sozinho.
-    let pastaMcp = null
-    if (aprovar) {
-      try {
-        pastaMcp = mkdtempSync(join(tmpdir(), 'gmk-mcp-'))
-        const cfg = join(pastaMcp, 'mcp.json')
-        writeFileSync(cfg, JSON.stringify({ mcpServers: { gmk_agora: { command: process.execPath, args: [join(aqui, 'permissao-mcp.mjs'), String(porta), String(esperaChat), agente] } } }))
-        args.push('--mcp-config', win ? `"${cfg}"` : cfg, '--permission-prompt-tool', 'mcp__gmk_agora__aprovar')
-      } catch { pastaMcp = null }
-    }
-    const depurar = process.env.GMK_AGORA_DEPURAR === '1' // só mostra tipos de mensagem, nunca o conteúdo
+    const pastaMcp = prepararMcp(agente, args)
     if (depurar) console.error('[chat] iniciando:', bin, args.join(' '))
     // O chat tem a sua própria ponte de permissão; o hook decisor do projeto não deve perguntar de novo (pediria duas vezes).
     const ambiente = { ...process.env, GMK_AGORA_CHAT: '1' }
@@ -188,26 +328,9 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
     filho = c
     inicioFilho = Date.now()
     ocupado(true)
-    let resto = '', erro = '', respondeu = false, semSessao = false
-    const linha = l => {
-      let m
-      try { m = JSON.parse(l) } catch { if (depurar) console.error('[chat] linha que não é JSON:', l.slice(0, 80)); return }
-      if (depurar) console.error('[chat] recebi:', m.type, m.subtype ?? '', m.type === 'assistant' ? '(texto: ' + (m.message?.content ?? []).filter(b => b.type === 'text').length + ' bloco(s), pai: ' + m.parent_tool_use_id + ')' : '')
-      if (depurar && m.type === 'user') for (const b of m.message?.content ?? []) if (b?.type === 'tool_result' && b.is_error) {
-        const t = typeof b.content === 'string' ? b.content : (b.content ?? []).map(x => x?.text ?? '').join(' ')
-        const classe = /^Negado por você/.test(t) ? 'negado por você' : /^Sem resposta na Ágora/.test(t) ? 'sem resposta na Ágora' : /^Edição de arquivo não passa/.test(t) ? 'edição fora do modo' : /^A Ágora ainda não mostra/.test(t) ? 'ferramenta que a Ágora não mostra: ' + t.slice(0, 80) : 'outro: ' + t.replace(/\s+/g, ' ').slice(0, 80)
-        console.error('[chat] ferramenta recusada ->', classe)
-      }
-      if (typeof m.session_id === 'string' && /^[0-9a-f-]{36}$/i.test(m.session_id)) { sessao = m.session_id; conversa.definirSessao(sessao); sessoesChat.add(sessao.slice(0, 8)) }
-      if (m.type === 'assistant' && !m.parent_tool_use_id) {
-        for (const b of m.message?.content ?? []) if (b.type === 'text' && b.text?.trim()) { respondeu = true; chat('claude', b.text.trim()) }
-      }
-      if (m.type === 'result' && m.is_error && sessao && !retomada && /no conversation found|session.*not found/i.test(String(m.result ?? ''))) { semSessao = true; return }
-      if (m.type === 'result' && m.is_error) {
-        respondeu = true
-        chat('erro', m.result ? String(m.result).slice(0, 400) : 'O Claude terminou com erro.')
-      }
-    }
+    let resto = '', erro = ''
+    const est = { respondeu: false, semSessao: false, retomada }
+    const linha = l => lerLinha(l, m => tratarMsg(m, est))
     c.stdout.setEncoding('utf8').on('data', d => {
       resto += d
       const ls = resto.split('\n'); resto = ls.pop()
@@ -219,18 +342,18 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
     })
     c.on('close', codigo => {
       if (resto.trim()) linha(resto)
-      if (depurar) console.error('[chat] processo terminou, código', codigo, 'respondeu:', respondeu)
+      if (depurar) console.error('[chat] processo terminou, código', codigo, 'respondeu:', est.respondeu)
       if (pastaMcp) rmSync(pastaMcp, { recursive: true, force: true })
       if (filho === c) filho = null
       fim = Date.now()
       // a sessão guardada não existe mais (por exemplo, foi apagada): começa uma nova e repete a mensagem uma vez
-      if (!retomada && sessao && !c.killed && (semSessao || (codigo && !respondeu && /no conversation found/i.test(erro)))) {
+      if (!retomada && sessao && !c.killed && (est.semSessao || (codigo && !est.respondeu && /no conversation found/i.test(erro)))) {
         sessao = null; conversa.definirSessao(null)
         chat('erro', 'Não consegui retomar a conversa anterior. Começando uma conversa nova.')
         ocupado(false)
-        return conversar(texto, agente, true)
+        return conversarUmaVez(texto, agente, true)
       }
-      if (codigo && !respondeu && !c.killed) chat('erro', 'O Claude saiu com erro' + (erro.trim() ? ': ' + erro.trim() : '.'))
+      if (codigo && !est.respondeu && !c.killed) chat('erro', 'O Claude saiu com erro' + (erro.trim() ? ': ' + erro.trim() : '.'))
       ocupado(false)
     })
     c.stdin.on('error', () => {})
@@ -238,8 +361,8 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
   }
   function parar() {
     if (!filho) return
-    if (process.platform === 'win32') execFile('taskkill', ['/pid', String(filho.pid), '/T', '/F'], () => {})
-    else filho.kill('SIGTERM')
+    if (proc) proc.killedPorNos = true // o processo persistente recomeça sozinho na próxima mensagem, retomando a sessão
+    matar(filho)
     chat('erro', 'Interrompido por você.')
   }
 
@@ -419,6 +542,20 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
         res.writeHead(204).end()
       })
     }
+    if (req.method === 'GET' && rota === '/modelo') {
+      res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+      return res.end(JSON.stringify({ modelo, disponiveis: Object.keys(MODELOS) }))
+    }
+    if (req.method === 'POST' && rota === '/modelo') {
+      const o = req.headers.origin
+      if (!json || req.headers['x-gmk-token'] !== token || (o && !hosts.map(h => 'http://' + h).includes(o))) return res.writeHead(403).end()
+      return corpo(req, res, ({ modelo: novo }) => {
+        if (typeof novo !== 'string' || !Object.hasOwn(MODELOS, novo)) return res.writeHead(400).end()
+        modelo = novo
+        emitir({ ev: 'Chat', de: 'modelo', modelo })
+        res.writeHead(204).end()
+      })
+    }
     if (req.method === 'GET' && rota === '/conversas') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
       return res.end(JSON.stringify({ lista: conversa.listar(), ocupado: !!filho }))
@@ -429,6 +566,7 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
       return corpo(req, res, ({ acao, id }) => {
         if (!['nova', 'abrir', 'apagar'].includes(acao)) return res.writeHead(400).end()
         if (filho) return res.writeHead(409).end() // trocar no meio de uma resposta embaralharia as sessões
+        encerrarProcesso()
         let ok = true
         if (acao === 'nova') conversa.nova()
         else if (typeof id !== 'string') ok = false
@@ -457,8 +595,8 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
     res.writeHead(404).end()
   })
   servidor.listen(porta, '127.0.0.1')
-  servidor.on('close', () => filho?.kill())
-  process.on('exit', () => filho?.kill())
+  servidor.on('close', () => { filho?.kill(); if (proc) matarJa(proc.c) })
+  process.on('exit', () => { filho?.kill(); if (proc) matarJa(proc.c) })
   return servidor
 }
 

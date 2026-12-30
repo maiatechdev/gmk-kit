@@ -88,6 +88,8 @@ export function abrirRegistro(projeto) {
       const papel = e.agente && e.agente !== 'claude' ? e.agente : (e.tipo || 'subagente')
       gravar({ k: 'chamada', id: e.id, papel, sessao: e.sessao, t })
       abertas.get(e.sessao)?.papeis.add(papel)
+    } else if (e.ev === 'SubagentStop' && e.id) {
+      gravar({ k: 'fim', id: e.id, sessao: e.sessao, t })
     } else if (e.ev === 'Stop' || e.ev === 'SessionEnd') fechar(e.sessao, t)
   }
 

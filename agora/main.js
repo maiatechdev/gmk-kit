@@ -203,6 +203,10 @@ async function listaConvs(){
   d.onclick=async()=>{if(c.ativa||r.ocupado){p.classList.remove('open');return}if(await acaoConv('abrir',c.id)){p.classList.remove('open');tab(true)}};
   p.appendChild(d)}}
 $('#convsb').onclick=()=>{const p=$('#convs');p.classList.toggle('open');if(p.classList.contains('open'))listaConvs()};
+const MODELO_NOME={sonnet:'Sonnet',haiku:'Haiku',opus:'Opus',padrao:'o padrão do Claude Code'},MODELO_DICA={sonnet:'Equilibrado. Os subagentes que o Logos chamar usam o mesmo modelo.',haiku:'O mais barato e rápido, para pedidos simples. Os subagentes usam o mesmo modelo.',opus:'O mais capaz, para pedidos difíceis. Os subagentes usam o mesmo modelo.',padrao:'Não escolhe modelo: vale o que o Claude Code usaria neste projeto.'};
+function setModelo(m){const s=$('#modelo');if(!s)return;if([...s.options].some(o=>o.value===m))s.value=m;s.title='Modelo do chat: '+MODELO_DICA[s.value]}
+async function iniciaModelo(){const s=$('#modelo');if(!s)return;try{const r=await(await fetch('/modelo')).json();[...s.options].forEach(o=>{o.hidden=o.disabled=!r.disponiveis.includes(o.value)});setModelo(r.modelo)}catch{s.style.display='none';return}
+ s.onchange=async()=>{const m=s.value;try{const r=await fetch('/modelo',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:JSON.stringify({modelo:m})});if(!r.ok)throw 0;setModelo(m)}catch{line('Sala','#cf7480','Não consegui trocar o modelo.');try{setModelo((await(await fetch('/modelo')).json()).modelo)}catch{}}}}
 async function iniciaModo(){const s=$('#modo');if(!s)return;try{const r=await(await fetch('/modo')).json();[...s.options].forEach(o=>{o.hidden=o.disabled=!r.disponiveis.includes(o.value)});setModo(r.modo)}catch{s.style.display='none'}
  s.onchange=async()=>{const m=s.value;if(MODO_AVISO[m]&&!confirm(MODO_AVISO[m])){try{setModo((await(await fetch('/modo')).json()).modo)}catch{}return}
   try{const r=await fetch('/modo',{method:'POST',headers:{'content-type':'application/json','x-gmk-token':window.GMK_TOKEN},body:JSON.stringify({modo:m})});if(!r.ok)throw 0;setModo(m)}catch{line('Sala','#cf7480','Não consegui trocar o modo.');try{setModo((await(await fetch('/modo')).json()).modo)}catch{}}}}
@@ -295,7 +299,7 @@ function frame(now){raf=0;if(document.hidden)return;
  quietN=quiet()?quietN+1:0;
  if(now-fpsT>=1000){fps=Math.round(fpsN*1000/(now-fpsT));fpsN=0;fpsT=now;ecoTip()}
  if(eco&&quietN>12)timer=setTimeout(()=>{timer=0;raf=requestAnimationFrame(frame)},250);else raf=requestAnimationFrame(frame)}
-if(LIVE){ligar();iniciaModo()}else{$('#modo').style.display='none';card('Recuperar senha','dev');card('Modelo de tokens','dados');card('Tela de redefinição','ux');
+if(LIVE){ligar();iniciaModo();iniciaModelo()}else{$('#modo').style.display='none';$('#modelo').style.display='none';card('Recuperar senha','dev');card('Modelo de tokens','dados');card('Tela de redefinição','ux');
 line('Sala','#8f96b8','Atividade simulada. Envie uma mensagem ou crie um cartão.')}
 function theme(on){wake();light=on;document.documentElement.classList.toggle('light',on);scene.background.set(on?'#cfe3f0':'#0f1424');outer.color.set(on?'#efe6cf':'#2b3355');$('#theme').textContent=on?'Modo escuro':'Modo claro';board();try{localStorage.setItem('agora-tema',on?'claro':'escuro')}catch{}}
 $('#theme').onclick=()=>theme(!light);
@@ -366,6 +370,7 @@ function ligar(){
    pending();return}
   if(e.ev==='Chat'){const c=by('claude');
    const ag=by(e.agente)||c;
+   if(e.de==='modelo'){setModelo(e.modelo);line('Sala','#8f96b8','O chat agora usa '+(MODELO_NOME[e.modelo]||e.modelo)+'. '+(MODELO_DICA[e.modelo]||'')+' Vale a partir da próxima mensagem.');return}
    if(e.de==='modo'){setModo(e.modo);line('Sala',MODO_COR[e.modo]||'#8f96b8','Modo de permissão agora é '+(MODO_NOME[e.modo]||e.modo)+'. '+(MODO_DICA[e.modo]||'')+' Vale a partir da próxima mensagem.');return}
    if(e.de==='estado'){$('#send').disabled=e.ocupado;$('#stop').style.display=e.ocupado?'inline-block':'none';ag.status=e.ocupado?'pensando':'livre'}
    else if(e.de==='voce')line('Você'+(ag.id!=='claude'?' → '+ag.n:''),'#e8d9a8',e.texto);
