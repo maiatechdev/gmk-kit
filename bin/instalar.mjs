@@ -38,6 +38,7 @@ Opções (modo sem perguntas):
   --plugin=projeto|usuario|manual         Claude Code: onde instalar o plugin
   --regras            Claude Code: copia as regras por tipo de arquivo para .claude/rules/
   --sim               não pergunta nada, usa o que as opções definem
+  --agora             Claude Code: abre a Ágora e o navegador logo depois de instalar
 
 Outros:  npx github:maiatechdev/gmk-kit agora [pasta]         abre a Ágora, o escritório 3D
          npx github:maiatechdev/gmk-kit desinstalar [pasta]   mostra o que removeria; com --sim remove (--tudo apaga também as lições)`
@@ -70,6 +71,16 @@ async function principal() {
   const semPerguntas = args.includes('--sim') || Boolean(ferramentasFlag) || !interativo()
   const opcoes = semPerguntas ? opcoesPorFlags(destino, ferramentasFlag, flag) : await assistente(destino, posicional[0])
   executar(opcoes)
+  // A Ágora só observa o Claude Code: oferece abrir de uma vez, para o fluxo ser um comando só.
+  if (opcoes.ferramentas.includes('claude') && (args.includes('--agora') || (!semPerguntas && interativo()))) {
+    const t = criarT(opcoes.idioma || 'pt')
+    const abrir = args.includes('--agora') || await escolher(t.abrirAgora, [{ valor: 'sim', rotulo: t.sim }, { valor: 'nao', rotulo: t.nao }]) === 'sim'
+    if (abrir) {
+      const { agora } = await import('../plugins/gmk/agora/servidor.mjs')
+      console.log()
+      agora([opcoes.destino, '--navegador'])
+    }
+  }
 }
 
 function opcoesPorFlags(destino, ferramentasFlag, flag) {

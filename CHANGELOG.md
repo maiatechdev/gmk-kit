@@ -2,6 +2,11 @@
 
 Para versões anteriores à 0.18.0, veja o histórico do Git.
 
+## 0.22.1
+
+- Ao fim do instalador, com o Claude Code escolhido, ele pergunta "Abrir a Ágora agora?" e, se sim, abre o escritório e o navegador: instalar e usar em um comando só. Sem perguntas, `--agora` faz o mesmo. `agora --navegador` abre o navegador por conta própria.
+- Se o comando `claude` não estiver no PATH (por exemplo, quem usa só o app ou a extensão do editor), a Ágora avisa na página e no terminal que o chat precisa dele. O escritório e os eventos seguem funcionando.
+
 ## 0.22.0
 
 - **Desinstalar:** `npx github:maiatechdev/gmk-kit desinstalar [pasta]` mostra o que removeria; com `--sim` remove os agentes e skills, o script do grafo, o bloco do GMK nos arquivos de contexto, as regras que continuam iguais ao modelo, os hooks da Ágora e o plugin do projeto. O que você alterou fica. As lições e aprovações em `.gmk/knowledge` ficam, a não ser com `--tudo`.

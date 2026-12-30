@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-e0b15a" alt="Licença MIT">
   <img src="https://img.shields.io/badge/Agent%20Skills-compat%C3%ADvel-5fc4b8" alt="Formato Agent Skills">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.22.0-181f35" alt="Versão 0.22.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.22.1-181f35" alt="Versão 0.22.1">
   <img src="https://img.shields.io/badge/idioma-pt--BR-181f35" alt="Em português">
 </p>
 
@@ -64,7 +64,7 @@ Sem terminal interativo (scripts, CI), use opções e nada é perguntado:
 npx github:maiatechdev/gmk-kit . --ferramentas=codex,gemini --idioma=en --tipo=existente --stack=auto --modo=equilibrado
 ```
 
-`--stack` aceita `auto`, `decidir` ou o texto da stack; `--plugin=projeto|usuario|manual` e `--regras` valem para o Claude Code. `--ajuda` lista tudo. Sem `--ferramentas`, o comportamento antigo continua: instala os agentes em `.agents/skills/`.
+`--stack` aceita `auto`, `decidir` ou o texto da stack; `--plugin=projeto|usuario|manual`, `--regras` e `--agora` (abre a Ágora e o navegador ao terminar) valem para o Claude Code. No assistente, com o Claude Code escolhido, a última pergunta é se você quer abrir a Ágora na hora. `--ajuda` lista tudo. Sem `--ferramentas`, o comportamento antigo continua: instala os agentes em `.agents/skills/`.
 
 Depois peça, por exemplo:
 

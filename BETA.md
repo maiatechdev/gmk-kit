@@ -31,7 +31,7 @@ Na pasta do projeto:
 npx github:maiatechdev/gmk-kit
 ```
 
-O assistente pergunta o idioma, o tipo de projeto, as ferramentas, a stack, o modo de trabalho e, no Claude Code, como instalar o plugin. Para instalar sempre a mesma versão, fixe uma tag: `npx github:maiatechdev/gmk-kit#v0.22.0`. O plugin do Claude Code acompanha o ramo principal, então ele pode mudar entre uma sessão e outra; o [registro de mudanças](CHANGELOG.md) diz o que mudou.
+O assistente pergunta o idioma, o tipo de projeto, as ferramentas, a stack, o modo de trabalho e, no Claude Code, como instalar o plugin. Para instalar sempre a mesma versão, fixe uma tag: `npx github:maiatechdev/gmk-kit#v0.22.1`. O plugin do Claude Code acompanha o ramo principal, então ele pode mudar entre uma sessão e outra; o [registro de mudanças](CHANGELOG.md) diz o que mudou.
 
 ## O que testar
 

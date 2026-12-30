@@ -158,6 +158,13 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
     } catch { /* ignora */ }
   }
   const chat = (de, texto, agente = agenteChat) => { conversa.anotar({ de, texto, agente }); emitir({ ev: 'Chat', de, texto, agente }) }
+  // O chat precisa do comando claude no PATH (o app e a extensão do editor podem não deixá-lo lá); avisa na página, sem gravar na conversa.
+  const avisoSemClaude = 'O chat precisa do comando "claude" no PATH e não encontrei. O escritório e os eventos funcionam mesmo assim. Instale o Claude Code pelo terminal para conversar por aqui.'
+  execFile(process.env.GMK_CLAUDE_BIN || 'claude', ['--version'], { shell: process.platform === 'win32', timeout: 15000, windowsHide: true }, erro => {
+    if (!erro) return
+    console.error('Aviso: ' + avisoSemClaude)
+    emitir({ ev: 'Chat', de: 'erro', texto: avisoSemClaude, agente: 'claude' })
+  })
   const ocupado = ocupado => emitir({ ev: 'Chat', de: 'estado', ocupado })
 
   const ESTILO = 'Você está conversando pela Ágora, o escritório visual dos agentes. Responda em português, como um colega de equipe: em linguagem natural, direto e curto, contando o que achou e o que fez. Não cole scripts, comandos, saídas de terminal nem blocos de código a menos que a pessoa peça; esses detalhes ela vê no Claude Code.'
@@ -618,6 +625,13 @@ export function agora(args) {
     process.exit(1)
   })
   servidor.on('listening', () => {
+    if (args.includes('--navegador') && !process.env.GMK_SEM_NAVEGADOR) {
+      const url = `http://127.0.0.1:${porta}`
+      try {
+        const w = process.platform === 'win32'
+        spawn(w ? 'cmd' : process.platform === 'darwin' ? 'open' : 'xdg-open', w ? ['/c', 'start', '', url] : [url], { detached: true, stdio: 'ignore', windowsHide: true }).on('error', () => {}).unref()
+      } catch { /* sem navegador padrão: o endereço aparece abaixo */ }
+    }
     try { configurar(projeto, porta, true, { aprovar, espera: Number(process.env.GMK_AGORA_ESPERA) || 20 }) }
     catch (e) { console.error('Não alterei .claude/settings.local.json: ' + e.message); process.exit(1) }
     let msgOtel = ''
