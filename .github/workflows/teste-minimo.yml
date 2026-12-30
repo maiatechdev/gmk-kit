@@ -1,9 +1,0 @@
-﻿name: Teste minimo
-on:
-  push:
-  workflow_dispatch:
-jobs:
-  ola:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo ok
