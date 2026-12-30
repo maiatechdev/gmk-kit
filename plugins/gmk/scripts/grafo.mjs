@@ -1,23 +1,35 @@
-// Uso: grafo.mjs consultar <papel> [stack] | listar | aprovar <id> | aposentar <id> | compilar | interface [arquivo]
-import { appendFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+// Uso: grafo.mjs consultar <papel> [stack] | listar | nova <título> --papeis=a,b [--stack=x] [--origem=texto] [--fazer=texto] [--verificar=texto] | aprovar <id> | aposentar <id> | compilar | interface [arquivo]
+// Os dados ficam em GMK_CONHECIMENTO, se definida (a Ágora aponta para .gmk/knowledge do projeto), ou na pasta knowledge ao lado do script.
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, dirname, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const dir = join(dirname(fileURLToPath(import.meta.url)), '..', 'knowledge')
-const nos = readdirSync(dir).filter(f => f.endsWith('.md')).sort().map(f => {
+const dir = process.env.GMK_CONHECIMENTO ? resolve(process.env.GMK_CONHECIMENTO) : join(dirname(fileURLToPath(import.meta.url)), '..', 'knowledge')
+const PAPEIS = ['analista', 'pm', 'po', 'sm', 'arquiteto', 'dados', 'ux', 'dev', 'qa', 'devops']
+const [cmd, arg, stack] = process.argv.slice(2)
+// Quem só cria uma lição não precisa que a pasta já exista.
+if (cmd === 'nova') mkdirSync(dir, { recursive: true })
+const nos = readdirSync(dir).filter(f => f.endsWith('.md')).sort().flatMap(f => {
   const texto = readFileSync(join(dir, f), 'utf8').replace(/\r\n/g, '\n')
-  const [, cab, corpo] = texto.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+  const partes = texto.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+  // Arquivo sem cabeçalho válido não derruba o grafo: é pulado, com aviso.
+  if (!partes) { console.error(`Aviso: ${f} não tem cabeçalho válido e foi ignorado.`); return [] }
+  const [, cab, corpo] = partes
   const meta = Object.fromEntries(cab.split('\n').map(l => {
     const i = l.indexOf(':'); return [l.slice(0, i), l.slice(i + 1).trim()]
   }))
   for (const k of ['papeis', 'stack', 'relacionadas']) meta[k] = (meta[k] || '').replace(/[[\]]/g, '').split(',').map(s => s.trim()).filter(Boolean)
-  return { ...meta, corpo: corpo.trim(), arquivo: join(dir, f), texto }
+  return [{ ...meta, corpo: corpo.trim(), arquivo: join(dir, f), texto }]
 })
 
-const [cmd, arg, stack] = process.argv.slice(2)
 if (cmd === 'consultar') {
-  const achados = nos.filter(n => n.status === 'aprovada' && n.papeis.includes(arg) && (!n.stack.length || n.stack.includes(stack))).slice(0, 10)
-  const saida = achados.map(n => `[${n.id}] ${n.corpo}`).join('\n\n') || 'Nenhuma regra aprovada para este papel.'
+  // As da stack pedida vêm antes das gerais; dentro de cada grupo, as mais recentes (número maior) primeiro.
+  const cabem = nos.filter(n => n.status === 'aprovada' && n.papeis.includes(arg) && (!n.stack.length || n.stack.includes(stack)))
+    .sort((a, b) => (b.stack.length > 0) - (a.stack.length > 0) || b.id.localeCompare(a.id))
+  const achados = cabem.slice(0, 10)
+  const resto = cabem.length - achados.length
+  const saida = (achados.map(n => `[${n.id}] ${n.corpo}`).join('\n\n') || 'Nenhuma regra aprovada para este papel.') +
+    (resto ? `\n\n(Mais ${resto} lição(ões) aprovada(s) deste papel não foram mostradas; use \`listar\` para ver todas.)` : '')
   console.log(saida)
   // Registro local (só números) para a Ágora estimar quanto contexto o grafo poupou. Nunca bloqueia a consulta.
   try {
@@ -26,6 +38,31 @@ if (cmd === 'consultar') {
   } catch { /* sem permissão de escrita: segue sem registrar */ }
 } else if (cmd === 'listar') {
   for (const n of nos) console.log(`${n.id}  ${n.status.padEnd(10)} ${n.corpo.split('\n')[0].replace('# ', '')}`)
+} else if (cmd === 'nova') {
+  // Cria uma lição candidata com cabeçalho válido, sem sobrescrever nenhuma existente. Quem aprova é a pessoa (aprovar <id> ou a Ágora).
+  const opcoes = Object.fromEntries(process.argv.slice(3).filter(a => a.startsWith('--') && a.includes('=')).map(a => [a.slice(2, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]))
+  const titulo = (process.argv.slice(3).find(a => !a.startsWith('--')) || '').replace(/\s+/g, ' ').trim()
+  const lista = v => (v || '').split(',').map(x => x.trim()).filter(Boolean)
+  const papeis = lista(opcoes.papeis)
+  const um = v => (v || '').replace(/\s+/g, ' ').trim()
+  if (!titulo) { console.error('Informe o título: nova "Título da lição" --papeis=dev,qa'); process.exit(1) }
+  if (!papeis.length || papeis.some(p => !PAPEIS.includes(p))) { console.error('Informe --papeis=a,b com papéis válidos: ' + PAPEIS.join(', ')); process.exit(1) }
+  const stacks = lista(opcoes.stack)
+  const regra = [um(opcoes.fazer) && `**Fazer:** ${um(opcoes.fazer)}`, um(opcoes.verificar) && `**Verificar:** ${um(opcoes.verificar)}`].filter(Boolean).join(' ')
+  const corpo = [`# ${titulo}`, ...(um(opcoes.texto) ? ['', um(opcoes.texto)] : []), ...(regra ? [regra] : [])].join('\n')
+  let numero = Math.max(0, ...nos.map(n => Number(/\d+$/.exec(n.id)?.[0]) || 0), ...readdirSync(dir).map(f => Number(/^licao-(\d+)\.md$/.exec(f)?.[1]) || 0)) + 1
+  for (;;) {
+    const id = 'licao-' + String(numero).padStart(4, '0')
+    const cab = `---\nid: ${id}\ntipo: licao\nstatus: candidata\npapeis: [${papeis.join(', ')}]\nstack: [${stacks.join(', ')}]\norigem: ${um(opcoes.origem) || 'proposta no projeto'}\n---\n`
+    try {
+      writeFileSync(join(dir, id + '.md'), cab + corpo + '\n', { flag: 'wx' })
+      console.log(`${id}: candidata criada em ${join(dir, id + '.md')}. Para aprovar: grafo.mjs aprovar ${id}`)
+      break
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e
+      numero++
+    }
+  }
 } else if (cmd === 'aprovar' || cmd === 'aposentar') {
   const n = nos.find(x => x.id === arg)
   if (!n) { console.error('Lição não encontrada: ' + arg); process.exit(1) }
@@ -54,5 +91,5 @@ if (cmd === 'consultar') {
   writeFileSync(saida, readFileSync(join(aqui, 'interface.html'), 'utf8').replace('/*DADOS*/null', () => json))
   console.log('Interface criada. Abra no navegador: ' + saida)
 } else {
-  console.error('Uso: consultar <papel> [stack] | listar | aprovar <id> | aposentar <id> | compilar | interface'); process.exit(1)
+  console.error('Uso: consultar <papel> [stack] | listar | nova <título> --papeis=a,b | aprovar <id> | aposentar <id> | compilar | interface'); process.exit(1)
 }

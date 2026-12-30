@@ -3,7 +3,7 @@ import { servirOtel, configurarOtel, scriptsOtel } from './otel.mjs'
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { calcularUso, medirContexto } from './gastos.mjs'
 import { Detector, checarContexto } from './desperdicio.mjs'
@@ -18,11 +18,14 @@ const EVENTOS = ['SessionStart', 'UserPromptSubmit', 'PreToolUse', 'PostToolUse'
 const TOOL = ['PreToolUse', 'PostToolUse', 'PostToolUseFailure', 'PermissionRequest']
 
 // Liga ou desliga os hooks em .claude/settings.local.json, sem tocar nos hooks que já existem.
+// Reescreve o arquivo mantendo o recuo, o fim de linha e a quebra final que ele já tinha; ligar e desligar em seguida devolve o mesmo texto.
+// As configurações são gravadas antes de copiar os ganchos; se a cópia falhar, o arquivo volta ao que era.
 export function configurar(projeto, porta, ligar, { aprovar = false, espera = 20 } = {}) {
   const arquivo = join(projeto, '.claude', 'settings.local.json')
   if (!ligar && !existsSync(arquivo)) return arquivo
+  const original = existsSync(arquivo) ? readFileSync(arquivo, 'utf8') : null
   // JSON inválido gera erro aqui, antes de qualquer escrita.
-  const cfg = existsSync(arquivo) ? JSON.parse(readFileSync(arquivo, 'utf8')) : {}
+  const cfg = original !== null ? JSON.parse(original) : {}
   const hooks = (cfg.hooks ??= {})
   const nosso = h => /\/\.gmk\/agora\/(gancho|decisor)\.mjs$/.test(h.args?.[0] ?? '')
   for (const evento of EVENTOS) {
@@ -42,12 +45,22 @@ export function configurar(projeto, porta, ligar, { aprovar = false, espera = 20
     else delete hooks[evento]
   }
   if (!Object.keys(hooks).length) delete cfg.hooks
-  if (ligar) cpSync(join(aqui, 'gancho.mjs'), join(projeto, '.gmk', 'agora', 'gancho.mjs'), { recursive: true })
-  if (ligar && aprovar) cpSync(join(aqui, 'decisor.mjs'), join(projeto, '.gmk', 'agora', 'decisor.mjs'), { recursive: true })
   // Ao desligar, se não sobrou nada, não deixa um arquivo vazio com {} para trás.
   if (!ligar && !Object.keys(cfg).length) { rmSync(arquivo, { force: true }); return arquivo }
+  const recuo = original !== null ? (/^([ \t]+)"/m.exec(original)?.[1] ?? '  ') : '  '
+  const eol = original !== null && original.includes('\r\n') ? '\r\n' : '\n'
+  const texto = JSON.stringify(cfg, null, recuo).replace(/\n/g, eol) + (original === null || /\n$/.test(original) ? eol : '')
   mkdirSync(dirname(arquivo), { recursive: true })
-  writeFileSync(arquivo, JSON.stringify(cfg, null, 2) + '\n')
+  writeFileSync(arquivo, texto)
+  try {
+    if (ligar) cpSync(join(aqui, 'gancho.mjs'), join(projeto, '.gmk', 'agora', 'gancho.mjs'), { recursive: true })
+    if (ligar && aprovar) cpSync(join(aqui, 'decisor.mjs'), join(projeto, '.gmk', 'agora', 'decisor.mjs'), { recursive: true })
+  } catch (e) {
+    // Sem os ganchos copiados, os hooks apontariam para arquivos que não existem: desfaz.
+    if (original !== null) writeFileSync(arquivo, original)
+    else rmSync(arquivo, { force: true })
+    throw e
+  }
   return arquivo
 }
 
@@ -373,25 +386,25 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
     chat('erro', 'Interrompido por você.')
   }
 
+  // O grafo roda sempre o script do próprio kit: um script dentro do projeto observado nunca é executado.
+  // Os dados são só as lições de .gmk/knowledge do projeto, se a pasta existir; senão, as do kit.
+  const scriptGrafo = join(aqui, '..', 'scripts', 'grafo.mjs')
+  const ambienteGrafo = () => {
+    const dados = join(projeto, '.gmk', 'knowledge')
+    return existsSync(dados) ? { ...process.env, GMK_CONHECIMENTO: dados } : process.env
+  }
   const grafo = () => {
-    const doProjeto = join(projeto, '.gmk', 'scripts', 'grafo.mjs')
-    const script = existsSync(doProjeto) ? doProjeto : join(aqui, '..', 'scripts', 'grafo.mjs')
     const pasta = mkdtempSync(join(tmpdir(), 'gmk-grafo-'))
     const saida = join(pasta, 'grafo.html')
     try {
-      execFileSync(process.execPath, [script, 'interface', saida], { cwd: projeto, stdio: 'ignore', timeout: 10000 })
+      execFileSync(process.execPath, [scriptGrafo, 'interface', saida], { cwd: projeto, stdio: 'ignore', timeout: 10000, env: ambienteGrafo() })
       // marca a página como aberta pela Ágora: libera os botões de aprovar lição (com o token desta execução)
       return Buffer.from(readFileSync(saida, 'utf8').replace('/*AGORA*/null', () => JSON.stringify({ token })))
     } finally { rmSync(pasta, { recursive: true, force: true }) }
   }
-
-  const scriptGrafo = () => {
-    const doProjeto = join(projeto, '.gmk', 'scripts', 'grafo.mjs')
-    return existsSync(doProjeto) ? doProjeto : join(aqui, '..', 'scripts', 'grafo.mjs')
-  }
   const candidatas = () => {
     try {
-      const txt = execFileSync(process.execPath, [scriptGrafo(), 'listar'], { cwd: projeto, encoding: 'utf8', timeout: 8000 })
+      const txt = execFileSync(process.execPath, [scriptGrafo, 'listar'], { cwd: projeto, encoding: 'utf8', timeout: 8000, stdio: ['ignore', 'pipe', 'ignore'], env: ambienteGrafo() })
       return txt.split('\n').filter(l => /^\S+\s+candidata\s/.test(l)).length
     } catch { return 0 }
   }
@@ -405,7 +418,7 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
     })
   }
 
-  const servidor = createServer((req, res) => {
+  const tratar = (req, res) => {
     // Só atende o próprio computador; o Host barra páginas externas que apontem para cá.
     const real = servidor.address().port
     const hosts = [`127.0.0.1:${real}`, `localhost:${real}`]
@@ -437,10 +450,14 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
       } catch { return res.writeHead(500).end() }
     }
     if (req.method === 'GET' && rota === '/grafo') {
-      try {
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
-        return res.end(grafo())
-      } catch { return res.writeHead(500).end() }
+      let html
+      try { html = grafo() } catch {
+        // Só responde depois de montar a página: uma falha aqui vira erro tratado, e a Ágora segue de pé.
+        res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' })
+        return res.end('Não consegui montar o grafo. Confira a pasta .gmk/knowledge do projeto.')
+      }
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+      return res.end(html)
     }
     if (req.method === 'GET' && rota === '/sessoes.json') {
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
@@ -530,7 +547,7 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
       return corpo(req, res, ({ id, acao }) => {
         if (typeof id !== 'string' || !/^licao-\d{1,6}$/.test(id) || !['aprovar', 'aposentar'].includes(acao)) return res.writeHead(400).end()
         try {
-          execFileSync(process.execPath, [scriptGrafo(), acao, id], { cwd: projeto, stdio: 'ignore', timeout: 8000 })
+          execFileSync(process.execPath, [scriptGrafo, acao, id], { cwd: projeto, stdio: 'ignore', timeout: 8000, env: ambienteGrafo() })
           res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true }))
         } catch { res.writeHead(404).end() }
       })
@@ -600,6 +617,15 @@ export function servir(porta, { projeto = process.cwd(), editar = false, aprovar
       })
     }
     res.writeHead(404).end()
+  }
+  // Nenhuma falha numa rota derruba a Ágora: vira erro 500 e o servidor segue atendendo.
+  const servidor = createServer((req, res) => {
+    try { tratar(req, res) } catch {
+      try {
+        if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain; charset=utf-8' })
+        res.end('Erro interno; a Ágora continua aberta.')
+      } catch { /* conexão já fechada */ }
+    }
   })
   servidor.listen(porta, '127.0.0.1')
   servidor.on('close', () => { filho?.kill(); if (proc) matarJa(proc.c) })
@@ -614,6 +640,11 @@ export function agora(args) {
   if (!existsSync(projeto)) { console.error('Pasta não encontrada: ' + projeto); process.exit(1) }
   if (desligar) {
     console.log('Ágora desligada: hooks removidos de ' + configurar(projeto, porta, false))
+    // O que fica em .gmk/agora são cópias dos ganchos e dados locais (conversas, registros): avisa em vez de apagar em silêncio.
+    try {
+      const sobra = readdirSync(join(projeto, '.gmk', 'agora'))
+      if (sobra.length) console.log(`Ficaram em .gmk/agora: ${sobra.join(', ')}. São cópias dos ganchos e dados locais da Ágora (como as conversas); apague a pasta se quiser.`)
+    } catch { /* a pasta não existe: nada sobrou */ }
     try { configurarOtel(projeto, Number(process.env.GMK_AGORA_OTEL_PORT) || 4478, false) } catch { /* arquivo de config ilegível: nada a limpar */ }
     return
   }

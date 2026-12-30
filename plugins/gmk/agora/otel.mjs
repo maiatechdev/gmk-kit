@@ -106,7 +106,8 @@ export const envOtel = porta => ({
 export function configurarOtel(projeto, porta, ligar) {
   const arquivo = join(projeto, '.claude', 'settings.local.json')
   if (!ligar && !existsSync(arquivo)) return 'ok'
-  const cfg = existsSync(arquivo) ? JSON.parse(readFileSync(arquivo, 'utf8')) : {}
+  const original = existsSync(arquivo) ? readFileSync(arquivo, 'utf8') : null
+  const cfg = original !== null ? JSON.parse(original) : {}
   const nosso = envOtel(porta), env = cfg.env ?? {}
   if (ligar) {
     // se a pessoa já tem telemetria própria configurada, não mexe
@@ -122,7 +123,11 @@ export function configurarOtel(projeto, porta, ligar) {
   }
   if (!ligar && !Object.keys(cfg).length) { rmSync(arquivo, { force: true }); return 'ok' }
   mkdirSync(dirname(arquivo), { recursive: true })
-  writeFileSync(arquivo, JSON.stringify(cfg, null, 2) + '\n')
+  // Mantém recuo, fim de linha e quebra final do arquivo; se nada mudou, nem grava.
+  const recuo = original !== null ? (/^([ \t]+)"/m.exec(original)?.[1] ?? '  ') : '  '
+  const eol = original !== null && original.includes('\r\n') ? '\r\n' : '\n'
+  const texto = JSON.stringify(cfg, null, recuo).replace(/\n/g, eol) + (original === null || /\n$/.test(original) ? eol : '')
+  if (texto !== original) writeFileSync(arquivo, texto)
   return 'ok'
 }
 
