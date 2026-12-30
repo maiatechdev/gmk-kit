@@ -14,10 +14,9 @@ Nesta pasta, rode os comandos a partir da raiz do repositório. Requer Node.js.
 ## Skills
 - `startup-founder`: visão de CEO, do problema à venda (incluída)
 - `frontend-design`: componentes e direção visual (incluída)
-- `impeccable` e `taste-skill`: instaladas junto, dos repositórios originais, em versão fixada
+- `impeccable` e `taste-skill`: opcionais, dos repositórios originais, em versão fixada. Não vêm com o plugin: o instalador pergunta se você quer (`--design=`), ou instale à mão com `claude plugin install impeccable@gmk-kit` e `claude plugin install taste-skill@gmk-kit`
 
-A instalação baixa a taste-skill (mais de 100 MB). A impeccable traz hooks próprios, que rodam ao iniciar a sessão e ao editar arquivos, e baixa um executável na primeira execução.
-O `--plugin-dir` não instala as dependências: para testar tudo, instale pelo marketplace.
+A taste-skill ocupa mais de 100 MB. A impeccable traz hooks próprios, que rodam ao iniciar a sessão e ao editar arquivos, e baixa um executável na primeira execução. Sem elas, os agentes usam a `frontend-design`.
 
 ## Comandos
 | Comando | Nome | Papel |

@@ -1,9 +1,9 @@
 // Apoio dos testes: pastas temporárias e chamadas ao instalador como um processo de verdade.
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -36,3 +36,23 @@ export const escrever = (dir, arquivo, texto) => {
   writeFileSync(join(dir, arquivo), texto)
 }
 export const ler = (dir, arquivo) => readFileSync(join(dir, arquivo), 'utf8')
+
+// Um `claude` de mentira no PATH: registra os argumentos em FAKE_LOG e falha para o que estiver em FAKE_FALHA (ex.: "taste-skill@gmk-kit").
+export function claudeFalso(t) {
+  const dir = pasta(t)
+  const log = join(dir, 'chamadas.log')
+  writeFileSync(join(dir, 'claude-falso.mjs'), `import { appendFileSync } from 'node:fs'
+const a = process.argv.slice(2)
+appendFileSync(process.env.FAKE_LOG, a.join(' ') + '\\n')
+process.exit(a[0] === 'plugin' && a[1] === 'install' && a[2] === process.env.FAKE_FALHA ? 1 : 0)
+`)
+  const script = join(dir, 'claude-falso.mjs')
+  if (process.platform === 'win32') writeFileSync(join(dir, 'claude.cmd'), `@"${process.execPath}" "${script}" %*\r\n`)
+  else {
+    writeFileSync(join(dir, 'claude'), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`, { mode: 0o755 })
+  }
+  const chave = Object.keys(process.env).find(k => k.toUpperCase() === 'PATH') || 'PATH'
+  const env = falha => ({ [chave]: dir + delimiter + process.env[chave], FAKE_LOG: log, FAKE_FALHA: falha || '' })
+  const chamadas = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [])
+  return { env, chamadas }
+}

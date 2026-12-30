@@ -1,6 +1,7 @@
 // Faz de conta de `claude -p`, só para testar o avaliador sem chamar o modelo (nem gastar nada).
-// FAKE_MODO: certo (acerta o cenário) | errado (erra de propósito) | arvore (devolve a lista de arquivos que enxerga) | args
+// FAKE_MODO: certo (acerta o cenário) | errado (erra de propósito) | arvore (devolve a lista de arquivos que enxerga) | args | tmp (devolve a pasta temporária e grava nela)
 import { readdirSync, statSync, writeFileSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 let prompt = ''
@@ -11,7 +12,10 @@ process.stdin.on('end', () => {
   const lista = (d, base = '') => readdirSync(d).flatMap(n => (statSync(join(d, n)).isDirectory() ? lista(join(d, n), base + n + '/') : [base + n]))
   let result = ''
   if (modo === 'arvore') result = lista('.').join('\n') + '\n' + prompt.includes('"acerto"')
-  else if (modo === 'args') result = process.argv.slice(2).join(' ')
+  else if (modo === 'tmp') {
+    writeFileSync(join(tmpdir(), 'sondagem.txt'), 'x')
+    result = tmpdir()
+  } else if (modo === 'args') result = process.argv.slice(2).join(' ')
   else if (modo === 'certo') {
     if (pedido === '*validar') result = 'Aristóteles. NO-GO: os critérios 1 (rápido), 2 (fácil de usar) e 3 (muitos usuários) não são testáveis. Status segue Draft.'
     else if (pedido === '*revisar') result = 'Galileu. Veredito: FAIL. Em src/desconto.mjs o teste `> 100` deixa de fora o pedido de exatamente 100, que o critério 3 inclui. Nenhum teste cobre o limite.'

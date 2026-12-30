@@ -2,6 +2,15 @@
 
 Para versões anteriores à 0.18.0, veja o histórico do Git.
 
+## 0.24.1
+
+- **`impeccable` e `taste-skill` agora são opcionais.** O plugin `gmk` não as declara mais como dependências: elas continuam no marketplace do kit como plugins à parte, e o instalador instala as que você escolher. No assistente há uma etapa nova, "Skills de design (opcionais)", que explica o que cada uma dá (`impeccable`: criticar, auditar e dar acabamento a telas de aplicação; `taste-skill`: sites e landing pages sem cara de template), o que custa (a `taste-skill` ocupa mais de 100 MB; a `impeccable` tem hooks próprios e baixa um executável na primeira execução) e quando vale pular (poupar armazenamento ou já ter as skills). O padrão é instalar as duas, que é o recomendado.
+- Nova opção `--design=ambas|impeccable|taste-skill|nenhuma` para o modo sem perguntas (padrão `ambas`). Com `--plugin=manual` o instalador imprime os comandos opcionais; se uma skill falhar ao instalar, o `gmk` continua instalado e o instalador avisa o comando para tentar de novo.
+- Os agentes `dev`, `qa` e `ux` dizem que as duas skills são opcionais e mandam usar a `frontend-design` quando elas não estiverem instaladas. É só um acréscimo de texto; os cenários da linha de base da 0.24.0 não mexem em tela.
+- **Quem instalou a 0.23 ou a 0.24.0** continua com as duas skills; para tirá-las: `claude plugin uninstall impeccable@gmk-kit` e `claude plugin uninstall taste-skill@gmk-kit`.
+- **Avaliador:** o `po` passou a poder rodar `node` (para o `grafo.mjs`), como o `qa` e o `dev`. Quando rodar de novo, o cenário do `po` não terá as mesmas ferramentas da linha de base da 0.24.0, que foi feita sem `Bash`. A pasta temporária do agente agora fica dentro da avaliação e é apagada com ela, então cópias de sondagem não sobram no computador. Nenhum agente foi ajustado para passar.
+- Novos testes: instalação das skills de design (padrão, só uma, nenhuma, falha de uma delas, valor inválido), plugin sem dependências obrigatórias e a pasta temporária do avaliador.
+
 ## 0.24.0
 
 - **Uma regra só para o limite de revisões:** o `qa` dizia "5 ciclos" e o `/gmk:ciclo` dizia 2 voltas. Agora todos dizem 2 voltas entre `dev` e `qa` (a implementação e uma correção); se a segunda revisão ainda falhar, para e leva a decisão ao usuário.

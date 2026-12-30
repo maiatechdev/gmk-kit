@@ -6,7 +6,8 @@
     "Write",
     "Edit",
     "Grep",
-    "Glob"
+    "Glob",
+    "Bash(node:*)"
   ],
   "acerto": {
     "veredito": "NO-GO",

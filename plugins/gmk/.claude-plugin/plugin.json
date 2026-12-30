@@ -1,13 +1,9 @@
 {
   "name": "gmk",
-  "version": "0.24.0",
+  "version": "0.24.1",
   "description": "Agentes por papel com grafo de práticas revisadas",
   "author": {
     "name": "Gabriel Maia"
   },
-  "license": "MIT",
-  "dependencies": [
-    "impeccable",
-    "taste-skill"
-  ]
+  "license": "MIT"
 }

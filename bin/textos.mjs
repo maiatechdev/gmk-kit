@@ -68,7 +68,24 @@ const T = {
     fichasMantidas: l => `Mantive as fichas que você editou: ${l}.`,
     fichasForcar: 'Para trocá-las pelas do kit (a sua vai para SKILL.md.bak), rode de novo com --forcar.',
     blocoRepetido: (a, n) => `${a} tinha ${n} blocos do GMK; mantive um só.`,
-    avisoPlugin: 'Atenção: o plugin instala também as skills de terceiros impeccable e taste-skill. A taste-skill tem mais de 100 MB; a impeccable tem hooks próprios e baixa um executável na primeira execução. Pode levar alguns minutos em internet lenta.',
+    eDesign: 'Skills de design (opcionais)',
+    designExplica: [
+      'O plugin funciona sem elas. Com elas, os agentes têm mais recursos para cuidar das telas:',
+      '  • impeccable (Paul Bakaus): critica, audita e dá acabamento a telas de aplicação. O agente qa a usa para auditar e o ux para criticar. Tem hooks próprios e baixa um executável na primeira execução.',
+      '  • taste-skill (Leonxlnx): ajuda a fazer sites e landing pages sem cara de template. Os agentes dev e ux a usam nessas páginas. Ocupa mais de 100 MB.',
+      'Só vale pular se você quer poupar esse armazenamento ou se já tem essas skills instaladas. Sem elas, os agentes usam a frontend-design, que já vem no kit.'
+    ],
+    perguntaDesign: 'Instalar as skills de design?',
+    designAmbas: 'As duas (recomendado)', designAmbasDica: 'telas de aplicação e páginas de site, com mais recursos',
+    designImpeccable: 'Só a impeccable', designImpeccableDica: 'telas de aplicação; sem os mais de 100 MB da outra',
+    designTaste: 'Só a taste-skill', designTasteDica: 'sites e landing pages',
+    designNenhuma: 'Nenhuma', designNenhumaDica: 'poupar espaço, ou eu já tenho as skills',
+    designResumo: { ambas: 'impeccable e taste-skill', impeccable: 'só impeccable', 'taste-skill': 'só taste-skill', nenhuma: 'nenhuma' },
+    rDesign: 'Design',
+    itemDesign: l => `skills de design: ${l}`,
+    avisoDesign: l => `Vou instalar também ${l.length > 1 ? 'as skills' : 'a skill'} de terceiros ${l.join(' e ')}. ` + (l.includes('taste-skill') ? 'A taste-skill tem mais de 100 MB. ' : '') + (l.includes('impeccable') ? 'A impeccable tem hooks próprios e baixa um executável na primeira execução. ' : '') + 'Pode levar alguns minutos em internet lenta. Para pular, use --design=nenhuma.',
+    designFalhou: (n, e) => `Não consegui instalar a skill ${n}. Para tentar depois: claude plugin install ${n}@gmk-kit --scope ${e}`,
+    designManual: 'Opcional, skills de design (pule se quiser poupar espaço ou se já as tiver):',
     manterRegra: n => `Mantida a regra existente: ${n}`,
     semClaude: 'Não encontrei o Claude Code neste computador.',
     marketplaceAviso: 'O marketplace não foi adicionado agora (talvez já exista). Tentando instalar o plugin.',
@@ -160,7 +177,24 @@ const T = {
     fichasMantidas: l => `I kept the files you edited: ${l}.`,
     fichasForcar: 'To replace them with the kit versions (yours goes to SKILL.md.bak), run again with --forcar.',
     blocoRepetido: (a, n) => `${a} had ${n} GMK blocks; I kept only one.`,
-    avisoPlugin: 'Note: the plugin also installs the third-party skills impeccable and taste-skill. taste-skill is over 100 MB; impeccable has its own hooks and downloads an executable on first run. It may take a few minutes on a slow connection.',
+    eDesign: 'Design skills (optional)',
+    designExplica: [
+      'The plugin works without them. With them, the agents have more resources to take care of screens:',
+      '  • impeccable (Paul Bakaus): critiques, audits and polishes application screens. The qa agent uses it to audit and ux to critique. It has its own hooks and downloads an executable on first run.',
+      '  • taste-skill (Leonxlnx): helps build sites and landing pages that do not look like templates. The dev and ux agents use it on those pages. It takes over 100 MB.',
+      'Skip them only if you want to save that storage or already have these skills installed. Without them, the agents use frontend-design, which already comes with the kit.'
+    ],
+    perguntaDesign: 'Install the design skills?',
+    designAmbas: 'Both (recommended)', designAmbasDica: 'application screens and site pages, with more resources',
+    designImpeccable: 'Only impeccable', designImpeccableDica: 'application screens; without the other one over 100 MB',
+    designTaste: 'Only taste-skill', designTasteDica: 'sites and landing pages',
+    designNenhuma: 'None', designNenhumaDica: 'save space, or I already have the skills',
+    designResumo: { ambas: 'impeccable and taste-skill', impeccable: 'impeccable only', 'taste-skill': 'taste-skill only', nenhuma: 'none' },
+    rDesign: 'Design',
+    itemDesign: l => `design skills: ${l}`,
+    avisoDesign: l => `I will also install the third-party ${l.length > 1 ? 'skills' : 'skill'} ${l.join(' and ')}. ` + (l.includes('taste-skill') ? 'taste-skill is over 100 MB. ' : '') + (l.includes('impeccable') ? 'impeccable has its own hooks and downloads an executable on first run. ' : '') + 'It may take a few minutes on a slow connection. To skip, use --design=nenhuma.',
+    designFalhou: (n, e) => `I could not install the skill ${n}. To try again later: claude plugin install ${n}@gmk-kit --scope ${e}`,
+    designManual: 'Optional, design skills (skip them to save space or if you already have them):',
     manterRegra: n => `Kept the existing rule: ${n}`,
     semClaude: 'Claude Code was not found on this computer.',
     marketplaceAviso: 'The marketplace was not added now (it may already exist). Trying to install the plugin.',
@@ -251,7 +285,24 @@ const T = {
     fichasMantidas: l => `Mantuve las fichas que usted editó: ${l}.`,
     fichasForcar: 'Para cambiarlas por las del kit (la suya va a SKILL.md.bak), ejecute de nuevo con --forcar.',
     blocoRepetido: (a, n) => `${a} tenía ${n} bloques de GMK; dejé uno solo.`,
-    avisoPlugin: 'Atención: el plugin instala también las skills de terceros impeccable y taste-skill. taste-skill pesa más de 100 MB; impeccable tiene hooks propios y descarga un ejecutable la primera vez. Puede tardar unos minutos con internet lenta.',
+    eDesign: 'Skills de diseño (opcionales)',
+    designExplica: [
+      'El plugin funciona sin ellas. Con ellas, los agentes tienen más recursos para cuidar las pantallas:',
+      '  • impeccable (Paul Bakaus): critica, audita y da acabado a pantallas de aplicación. El agente qa la usa para auditar y ux para criticar. Tiene hooks propios y descarga un ejecutable la primera vez.',
+      '  • taste-skill (Leonxlnx): ayuda a hacer sitios y landing pages sin cara de plantilla. Los agentes dev y ux la usan en esas páginas. Ocupa más de 100 MB.',
+      'Solo conviene omitirlas si quieres ahorrar ese almacenamiento o si ya tienes estas skills instaladas. Sin ellas, los agentes usan frontend-design, que ya viene con el kit.'
+    ],
+    perguntaDesign: '¿Instalar las skills de diseño?',
+    designAmbas: 'Las dos (recomendado)', designAmbasDica: 'pantallas de aplicación y páginas de sitio, con más recursos',
+    designImpeccable: 'Solo impeccable', designImpeccableDica: 'pantallas de aplicación; sin los más de 100 MB de la otra',
+    designTaste: 'Solo taste-skill', designTasteDica: 'sitios y landing pages',
+    designNenhuma: 'Ninguna', designNenhumaDica: 'ahorrar espacio, o ya tengo las skills',
+    designResumo: { ambas: 'impeccable y taste-skill', impeccable: 'solo impeccable', 'taste-skill': 'solo taste-skill', nenhuma: 'ninguna' },
+    rDesign: 'Diseño',
+    itemDesign: l => `skills de diseño: ${l}`,
+    avisoDesign: l => `También instalaré ${l.length > 1 ? 'las skills' : 'la skill'} de terceros ${l.join(' y ')}. ` + (l.includes('taste-skill') ? 'taste-skill pesa más de 100 MB. ' : '') + (l.includes('impeccable') ? 'impeccable tiene hooks propios y descarga un ejecutable la primera vez. ' : '') + 'Puede tardar unos minutos con internet lenta. Para omitir, use --design=nenhuma.',
+    designFalhou: (n, e) => `No pude instalar la skill ${n}. Para intentarlo después: claude plugin install ${n}@gmk-kit --scope ${e}`,
+    designManual: 'Opcional, skills de diseño (omítalas para ahorrar espacio o si ya las tiene):',
     manterRegra: n => `Se mantuvo la regla existente: ${n}`,
     semClaude: 'No encontré Claude Code en este equipo.',
     marketplaceAviso: 'El marketplace no se agregó ahora (quizá ya exista). Intentando instalar el plugin.',
@@ -311,7 +362,7 @@ const D = {
     feito: 'GMK Kit removido desta pasta.',
     pluginManual: 'Para tirar o plugin, rode:',
     pluginUsuario: 'Se instalou o plugin para todos os projetos, rode também: claude plugin uninstall gmk@gmk-kit',
-    pluginResto: 'As skills impeccable e taste-skill, instaladas junto com o plugin, continuam. Remova com: claude plugin uninstall impeccable@gmk-kit e claude plugin uninstall taste-skill@gmk-kit'
+    pluginResto: 'Se você instalou as skills de design impeccable e taste-skill, elas continuam. Remova com: claude plugin uninstall impeccable@gmk-kit e claude plugin uninstall taste-skill@gmk-kit'
   },
   en: {
     titulo: 'Uninstall GMK Kit',
@@ -338,7 +389,7 @@ const D = {
     feito: 'GMK Kit removed from this folder.',
     pluginManual: 'To remove the plugin, run:',
     pluginUsuario: 'If you installed the plugin for all projects, also run: claude plugin uninstall gmk@gmk-kit',
-    pluginResto: 'The impeccable and taste-skill skills, installed with the plugin, remain. Remove them with: claude plugin uninstall impeccable@gmk-kit and claude plugin uninstall taste-skill@gmk-kit'
+    pluginResto: 'If you installed the impeccable and taste-skill design skills, they remain. Remove them with: claude plugin uninstall impeccable@gmk-kit and claude plugin uninstall taste-skill@gmk-kit'
   },
   es: {
     titulo: 'Desinstalar GMK Kit',
@@ -365,7 +416,7 @@ const D = {
     feito: 'GMK Kit eliminado de esta carpeta.',
     pluginManual: 'Para quitar el plugin, ejecute:',
     pluginUsuario: 'Si instaló el plugin para todos los proyectos, ejecute también: claude plugin uninstall gmk@gmk-kit',
-    pluginResto: 'Las skills impeccable y taste-skill, instaladas con el plugin, siguen. Quítelas con: claude plugin uninstall impeccable@gmk-kit y claude plugin uninstall taste-skill@gmk-kit'
+    pluginResto: 'Si instaló las skills de diseño impeccable y taste-skill, siguen. Quítelas con: claude plugin uninstall impeccable@gmk-kit y claude plugin uninstall taste-skill@gmk-kit'
   }
 }
 export const criarD = idioma => D[idioma] || D.pt

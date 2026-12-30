@@ -13,8 +13,11 @@ import { fichasGeradas, lerManifesto, sha } from './fichas.mjs'
 
 // Opções que o instalador conhece; qualquer outra é erro, para um erro de digitação não virar instalação errada.
 const BOOLEANAS = ['sim', 'ajuda', 'help', 'regras', 'agora', 'forcar']
-const COM_VALOR = ['ferramentas', 'idioma', 'tipo', 'stack', 'modo', 'plugin']
+const COM_VALOR = ['ferramentas', 'idioma', 'tipo', 'stack', 'modo', 'plugin', 'design']
 const PLUGINS = ['projeto', 'usuario', 'manual']
+// Skills de terceiros opcionais do Claude Code: cada uma é um plugin do marketplace do kit, instalado à parte.
+const DESIGNS = ['ambas', 'impeccable', 'taste-skill', 'nenhuma']
+const designLista = valor => (valor === 'ambas' ? ['impeccable', 'taste-skill'] : valor === 'nenhuma' ? [] : [valor])
 const origem = join(dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'gmk')
 
 const FERRAMENTAS = [
@@ -40,6 +43,8 @@ Opções (modo sem perguntas):
   --stack="texto"     informa a stack, por exemplo "Node, Express, Postgres"
   --modo=assistido|equilibrado|autonomo   quanto os agentes andam sozinhos
   --plugin=projeto|usuario|manual         Claude Code: onde instalar o plugin
+  --design=ambas|impeccable|taste-skill|nenhuma
+                      Claude Code: skills de design opcionais (padrão: ambas, recomendado)
   --regras            Claude Code: copia as regras por tipo de arquivo para .claude/rules/
   --sim               não pergunta nada, usa o que as opções definem
   --agora             Claude Code: abre a Ágora e o navegador logo depois de instalar
@@ -108,7 +113,7 @@ async function principal() {
   const semPerguntas = args.includes('--sim') || ferramentasFlag !== undefined || !interativo()
   const opcoes = semPerguntas ? opcoesPorFlags(destino, ferramentasFlag, flag) : await assistente(destino, pasta)
   conferirContextos(opcoes)
-  executar({ ...opcoes, forcar: args.includes('--forcar'), avisarPlugin: semPerguntas })
+  executar({ ...opcoes, forcar: args.includes('--forcar'), avisarDesign: semPerguntas })
   // A Ágora só observa o Claude Code: oferece abrir de uma vez, para o fluxo ser um comando só.
   if (opcoes.ferramentas.includes('claude') && (args.includes('--agora') || (!semPerguntas && interativo()))) {
     const t = criarT(opcoes.idioma || 'pt')
@@ -155,6 +160,11 @@ function opcoesPorFlags(destino, ferramentasFlag, flag) {
     console.error(`Valor inválido em --plugin. Use: ${PLUGINS.join(', ')}`)
     process.exit(1)
   }
+  const design = flag('design') || 'ambas'
+  if (!DESIGNS.includes(design)) {
+    console.error(`Valor inválido em --design. Use: ${DESIGNS.join(', ')}`)
+    process.exit(1)
+  }
   const modo = flag('modo') || null
   if (modo && !MODOS.includes(modo)) {
     console.error(`Modo inválido. Use: ${MODOS.join(', ')}`)
@@ -164,6 +174,7 @@ function opcoesPorFlags(destino, ferramentasFlag, flag) {
     destino, ferramentas: ids, idioma, tipo, modo,
     stack: stackPorFlag(destino, flag('stack')),
     plugin: plugin || (ids.includes('claude') ? 'manual' : null),
+    design,
     regras: args.includes('--regras') && ids.includes('claude')
   }
 }
@@ -230,14 +241,24 @@ async function assistente(destino, pastaInformada) {
   ])
 
   let plugin = null
+  let design = 'ambas'
   let regras = false
   if (ferramentas.includes('claude')) {
     etapa(n++, t.eClaude)
-    console.log('  ' + dim(t.avisoPlugin) + '\n')
     plugin = await escolher(t.perguntaPlugin, [
       { valor: 'projeto', rotulo: t.plugProjeto, dica: t.plugProjetoDica },
       { valor: 'usuario', rotulo: t.plugUsuario },
       { valor: 'manual', rotulo: t.plugManual, dica: t.plugManualDica }
+    ])
+    // As duas skills são de terceiros e opcionais: a pessoa vê o que cada uma dá e o que custa antes de escolher.
+    etapa(n++, t.eDesign)
+    for (const linha of t.designExplica) console.log('  ' + linha)
+    console.log()
+    design = await escolher(t.perguntaDesign, [
+      { valor: 'ambas', rotulo: t.designAmbas, dica: t.designAmbasDica },
+      { valor: 'impeccable', rotulo: t.designImpeccable, dica: t.designImpeccableDica },
+      { valor: 'taste-skill', rotulo: t.designTaste, dica: t.designTasteDica },
+      { valor: 'nenhuma', rotulo: t.designNenhuma, dica: t.designNenhumaDica }
     ])
     regras = await escolher(t.perguntaRegras, [{ valor: true, rotulo: t.sim }, { valor: false, rotulo: t.nao }])
   }
@@ -250,7 +271,7 @@ async function assistente(destino, pastaInformada) {
     `${t.rFerr.padEnd(13)}${ferramentas.map(id => FERRAMENTAS.find(f => f.valor === id).rotulo).join(', ')}`,
     `${t.rStack.padEnd(13)}${stack.modo === 'definida' ? stack.rotulo : t.stackDecidem}`,
     `${t.rModo.padEnd(13)}${t.modoResumo[modo]}`,
-    ...(plugin ? [`${t.rPlugin.padEnd(13)}${t.plugResumo[plugin]}`, `${t.rRegras.padEnd(13)}${regras ? t.regrasResumo : t.nao}`] : [])
+    ...(plugin ? [`${t.rPlugin.padEnd(13)}${t.plugResumo[plugin]}`, `${t.rDesign.padEnd(13)}${t.designResumo[design]}`, `${t.rRegras.padEnd(13)}${regras ? t.regrasResumo : t.nao}`] : [])
   ])
   const ok = await escolher(t.instalar, [{ valor: true, rotulo: t.sim }, { valor: false, rotulo: t.cancelar }])
   if (!ok) {
@@ -258,10 +279,10 @@ async function assistente(destino, pastaInformada) {
     process.exit(0)
   }
   console.log()
-  return { destino, ferramentas, idioma, tipo, stack, modo, plugin, regras }
+  return { destino, ferramentas, idioma, tipo, stack, modo, plugin, design, regras }
 }
 
-function executar({ destino, ferramentas, idioma, tipo, stack, modo, plugin, regras, forcar, avisarPlugin }) {
+function executar({ destino, ferramentas, idioma, tipo, stack, modo, plugin, design = 'ambas', regras, forcar, avisarDesign }) {
   const t = criarT(idioma || 'pt')
   const feito = []
   let mantidas = []
@@ -281,12 +302,17 @@ function executar({ destino, ferramentas, idioma, tipo, stack, modo, plugin, reg
     }
   }
   let manual = false
+  const extras = designLista(design)
   if (ferramentas.includes('claude')) {
     if (plugin === 'projeto' || plugin === 'usuario') {
-      if (avisarPlugin) console.log('\n  ' + dim(t.avisoPlugin))
-      const ok = instalarPlugin(destino, plugin === 'projeto' ? 'project' : 'user', t)
-      if (ok) feito.push(t.itemPlugin(plugin === 'projeto' ? t.escopoProjeto : t.escopoUsuario))
-      else manual = true
+      if (avisarDesign && extras.length) console.log('\n  ' + dim(t.avisoDesign(extras)))
+      const escopo = plugin === 'projeto' ? 'project' : 'user'
+      const r = instalarPlugin(destino, escopo, t, extras)
+      if (r.gmk) {
+        feito.push(t.itemPlugin(plugin === 'projeto' ? t.escopoProjeto : t.escopoUsuario))
+        if (r.instaladas.length) feito.push(t.itemDesign(r.instaladas.join(', ')))
+        for (const nome of r.falhas) avisos.push(t.designFalhou(nome, escopo))
+      } else manual = true
     } else manual = true
     if (regras) {
       copiarRegras(destino, t)
@@ -298,7 +324,10 @@ function executar({ destino, ferramentas, idioma, tipo, stack, modo, plugin, reg
   quadro(verde(t.pronto), [t.em(destino), '', ...feito.map(l => '• ' + l)])
   if (mantidas.length) console.log(`\n  ${t.fichasMantidas(mantidas.join(', '))}\n  ${dim(t.fichasForcar)}`)
   for (const a of avisos) console.log('  ' + a)
-  if (manual) console.log(`\n  ${t.rodeClaude}\n    claude plugin marketplace add maiatechdev/gmk-kit\n    claude plugin install gmk@gmk-kit`)
+  if (manual) {
+    console.log(`\n  ${t.rodeClaude}\n    claude plugin marketplace add maiatechdev/gmk-kit\n    claude plugin install gmk@gmk-kit`)
+    if (extras.length) console.log(`  ${dim(t.designManual)}\n${extras.map(n => `    claude plugin install ${n}@gmk-kit`).join('\n')}`)
+  }
   console.log(`\n  ${forte(t.comoChamar)}\n${ferramentas.map(id => {
     const f = FERRAMENTAS.find(x => x.valor === id)
     return `    ${f.rotulo.padEnd(15)} ${agua(f.chamar(t))}`
@@ -355,17 +384,21 @@ function copiarRegras(destino, t) {
   }
 }
 
-function instalarPlugin(destino, escopo, t) {
+// Instala o plugin gmk e, em seguida, as skills de design escolhidas. Uma skill que falha só gera aviso: o gmk já está instalado.
+function instalarPlugin(destino, escopo, t, extras = []) {
   const rodar = (...a) => spawnSync('claude', a, { cwd: destino, stdio: 'inherit', shell: process.platform === 'win32' })
   const v = spawnSync('claude', ['--version'], { stdio: 'ignore', shell: process.platform === 'win32' })
   if (v.error || v.status !== 0) {
     console.log('  ' + t.semClaude)
-    return false
+    return { gmk: false, instaladas: [], falhas: [] }
   }
   const add = rodar('plugin', 'marketplace', 'add', 'maiatechdev/gmk-kit', '--scope', escopo)
   if (add.status !== 0) console.log('  ' + t.marketplaceAviso)
   const inst = rodar('plugin', 'install', 'gmk@gmk-kit', '--scope', escopo)
-  return inst.status === 0
+  if (inst.status !== 0) return { gmk: false, instaladas: [], falhas: [] }
+  const instaladas = [], falhas = []
+  for (const nome of extras) (rodar('plugin', 'install', `${nome}@gmk-kit`, '--scope', escopo).status === 0 ? instaladas : falhas).push(nome)
+  return { gmk: true, instaladas, falhas }
 }
 
 function blocoContexto(t, { idioma, tipo, stack, modo }) {

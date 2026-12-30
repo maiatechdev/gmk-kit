@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { arvore, escrever, gmk, ler, pasta } from './ajuda.mjs'
+import { arvore, claudeFalso, escrever, gmk, ler, pasta, RAIZ } from './ajuda.mjs'
 import { sha } from '../bin/fichas.mjs'
 
 const CODEX = ['--ferramentas=codex', '--idioma=pt']
@@ -191,8 +191,87 @@ test('Claude Code com --plugin=manual instala as regras e imprime as instruçõe
   assert.ok(existsSync(join(dir, 'CLAUDE.md')))
 })
 
-test('o aviso das dependências pesadas aparece antes da instalação do plugin', t => {
+test('o aviso das skills de design pesadas aparece antes da instalação do plugin', t => {
   const dir = pasta(t)
   const r = gmk([dir, '--ferramentas=claude', '--idioma=pt', '--plugin=projeto'], { env: { PATH: '/nao-existe' } })
   assert.match(r.saida, /taste-skill tem mais de 100 MB/)
+})
+
+// Skills de design opcionais (impeccable e taste-skill): plugins à parte do marketplace do kit.
+const CLAUDE = ['--ferramentas=claude', '--idioma=pt', '--plugin=projeto']
+const instalou = (chamadas, nome) => chamadas.includes(`plugin install ${nome}@gmk-kit --scope project`)
+
+test('o plugin gmk não declara as skills de design como dependência, e o marketplace as oferece à parte', () => {
+  const plugin = JSON.parse(readFileSync(join(RAIZ, 'plugins', 'gmk', '.claude-plugin', 'plugin.json'), 'utf8'))
+  assert.equal(plugin.dependencies, undefined)
+  const nomes = JSON.parse(readFileSync(join(RAIZ, '.claude-plugin', 'marketplace.json'), 'utf8')).plugins.map(p => p.name)
+  for (const n of ['gmk', 'impeccable', 'taste-skill']) assert.ok(nomes.includes(n), n)
+})
+
+test('por padrão instala o gmk e as duas skills de design, e avisa o peso antes', t => {
+  const f = claudeFalso(t)
+  const r = gmk([pasta(t), ...CLAUDE], { env: f.env() })
+  assert.equal(r.status, 0, r.erro)
+  for (const n of ['gmk', 'impeccable', 'taste-skill']) assert.ok(instalou(f.chamadas(), n), n)
+  assert.match(r.saida, /taste-skill tem mais de 100 MB/)
+  assert.match(r.saida, /skills de design: impeccable, taste-skill/)
+})
+
+for (const [valor, quais] of [['impeccable', ['impeccable']], ['taste-skill', ['taste-skill']], ['nenhuma', []]]) {
+  test(`--design=${valor} instala só o que foi escolhido`, t => {
+    const f = claudeFalso(t)
+    const r = gmk([pasta(t), ...CLAUDE, '--design=' + valor], { env: f.env() })
+    assert.equal(r.status, 0, r.erro)
+    assert.ok(instalou(f.chamadas(), 'gmk'))
+    for (const n of ['impeccable', 'taste-skill']) assert.equal(instalou(f.chamadas(), n), quais.includes(n), n)
+    if (valor === 'nenhuma') assert.doesNotMatch(r.saida, /tem mais de 100 MB|skills de design/)
+    if (valor === 'impeccable') assert.doesNotMatch(r.saida, /100 MB/)
+  })
+}
+
+test('se uma skill de design falhar, o gmk fica instalado e o aviso traz o comando para tentar de novo', t => {
+  const f = claudeFalso(t)
+  const r = gmk([pasta(t), ...CLAUDE], { env: f.env('taste-skill@gmk-kit') })
+  assert.equal(r.status, 0, r.erro)
+  assert.match(r.saida, /plugin gmk no Claude Code/)
+  assert.match(r.saida, /skills de design: impeccable +│/)
+  assert.match(r.saida, /Não consegui instalar a skill taste-skill/)
+  assert.match(r.saida, /claude plugin install taste-skill@gmk-kit --scope project/)
+})
+
+test('se o gmk falhar, não tenta as skills de design e mostra os comandos, com as skills como opcionais', t => {
+  const f = claudeFalso(t)
+  const r = gmk([pasta(t), ...CLAUDE], { env: f.env('gmk@gmk-kit') })
+  assert.equal(r.status, 0, r.erro)
+  assert.equal(instalou(f.chamadas(), 'impeccable'), false)
+  assert.match(r.saida, /claude plugin install gmk@gmk-kit/)
+  assert.match(r.saida, /Opcional, skills de design/)
+})
+
+test('com --plugin=manual os comandos das skills aparecem como opcionais e respeitam --design', t => {
+  const base = ['--ferramentas=claude', '--idioma=pt', '--plugin=manual']
+  const tudo = gmk([pasta(t), ...base])
+  assert.match(tudo.saida, /claude plugin install impeccable@gmk-kit/)
+  assert.match(tudo.saida, /claude plugin install taste-skill@gmk-kit/)
+  const so = gmk([pasta(t), ...base, '--design=taste-skill'])
+  assert.doesNotMatch(so.saida, /install impeccable@gmk-kit/)
+  assert.match(so.saida, /install taste-skill@gmk-kit/)
+  const nenhuma = gmk([pasta(t), ...base, '--design=nenhuma'])
+  assert.doesNotMatch(nenhuma.saida, /impeccable@gmk-kit|taste-skill@gmk-kit|Opcional/)
+})
+
+test('--design inválido ou sem valor termina com erro e não instala nada', t => {
+  for (const arg of ['--design=todas', '--design=']) {
+    const dir = pasta(t)
+    const r = gmk([dir, ...CLAUDE, arg])
+    assert.equal(r.status, 1, arg)
+    assert.deepEqual(readdirSync(dir), [], arg)
+  }
+})
+
+test('os agentes que citam as skills de design dizem que elas são opcionais', () => {
+  for (const papel of ['dev', 'qa', 'ux']) {
+    const texto = readFileSync(join(RAIZ, 'plugins', 'gmk', 'agents', papel + '.md'), 'utf8')
+    assert.match(texto, /opcionai?s?/i, papel)
+  }
 })

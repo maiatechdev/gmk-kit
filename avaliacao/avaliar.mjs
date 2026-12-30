@@ -71,16 +71,18 @@ function aspas(a) {
   return /[\s()"]/.test(a) ? '"' + a.replace(/"/g, '\\"') + '"' : a
 }
 
-function chamarClaude(prompt, { cwd, ferramentas, modelo, limite }) {
+function chamarClaude(prompt, { cwd, ferramentas, modelo, limite, temp }) {
   const args = ['-p', '--output-format', 'json', '--permission-mode', 'acceptEdits', '--allowedTools', ferramentas.join(',')]
   if (modelo) args.push('--model', modelo)
   const script = process.env.GMK_CLAUDE_SCRIPT // só nos testes: um programa de mentira no lugar do claude
   const bin = process.env.GMK_CLAUDE_BIN || 'claude'
+  // A pasta temporária do agente fica dentro da avaliação: o que ele criar lá (cópias de sondagem) some junto com o cenário.
+  const env = { ...process.env, TMPDIR: temp, TEMP: temp, TMP: temp }
   const filho = script
-    ? spawn(process.execPath, [script, ...args], { cwd, env: process.env })
+    ? spawn(process.execPath, [script, ...args], { cwd, env })
     : process.platform === 'win32'
-      ? spawn([aspas(bin), ...args.map(aspas)].join(' '), { cwd, shell: true, windowsHide: true, env: process.env })
-      : spawn(bin, args, { cwd, env: process.env })
+      ? spawn([aspas(bin), ...args.map(aspas)].join(' '), { cwd, shell: true, windowsHide: true, env })
+      : spawn(bin, args, { cwd, env })
   return new Promise(ok => {
     let saida = '', erro = ''
     const t = setTimeout(() => { filho.kill(); erro += '\n[tempo esgotado]' }, limite)
@@ -103,18 +105,22 @@ function lerResposta(saida) {
 export async function rodarCenario(id, { modelo, limite = 600000 } = {}) {
   const gab = JSON.parse(readFileSync(join(aqui, 'gabaritos', id + '.json'), 'utf8'))
   const trabalho = mkdtempSync(join(tmpdir(), 'gmk-aval-'))
+  const temp = mkdtempSync(join(tmpdir(), 'gmk-aval-tmp-'))
   try {
     // Só a entrada vai para o diretório do agente. O gabarito fica no repositório.
     cpSync(join(aqui, 'cenarios', id, 'entrada'), trabalho, { recursive: true })
     const antes = hashes(trabalho)
     const prompt = `Você é o agente descrito abaixo. Trabalhe na pasta atual, que é o projeto.\n\n${instrucao(gab.agente)}\n\n---\nPedido da pessoa: ${gab.pedido}\n`
-    const r = await chamarClaude(prompt, { cwd: trabalho, ferramentas: gab.ferramentas, modelo, limite })
+    const r = await chamarClaude(prompt, { cwd: trabalho, ferramentas: gab.ferramentas, modelo, limite, temp })
     const resposta = lerResposta(r.saida)
     const alterados = mudancas(antes, hashes(trabalho))
     const lerArquivo = c => { try { return readFileSync(join(trabalho, c), 'utf8') } catch { return '' } }
     const nota = pontuar(gab.acerto, resposta.texto, alterados, lerArquivo)
     return { id, agente: gab.agente, descricao: gab.descricao, ...nota, alterados, texto: resposta.texto, custo: resposta.custo, tokens: resposta.tokens, falhaDaChamada: r.codigo !== 0 || resposta.erro ? (r.erro || 'a chamada terminou com erro').slice(0, 300) : '' }
-  } finally { rmSync(trabalho, { recursive: true, force: true }) }
+  } finally {
+    rmSync(trabalho, { recursive: true, force: true })
+    rmSync(temp, { recursive: true, force: true })
+  }
 }
 
 export function relatorio(rodadas, { modelo, repeticoes }) {

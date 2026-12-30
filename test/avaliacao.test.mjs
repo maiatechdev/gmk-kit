@@ -62,6 +62,18 @@ test('o agente roda sem bypass de permissões e com as ferramentas do cenário',
   assert.doesNotMatch(r.texto, /dangerously|bypassPermissions/)
 })
 
+test('o agente usa uma pasta temporária própria, que some junto com o cenário', async () => {
+  const r = await com('tmp', () => rodarCenario('qa-bug-de-limite'))
+  assert.match(r.texto, /gmk-aval-tmp-/)
+  assert.equal(existsSync(r.texto), false, 'a pasta temporária do agente foi apagada')
+})
+
+test('o po pode rodar o grafo (node), mas continua sem editar fora das ferramentas do cenário', async () => {
+  const r = await com('args', () => rodarCenario('po-story-vaga'))
+  assert.match(r.texto, /--allowedTools Read,Write,Edit,Grep,Glob,Bash\(node:\*\)/)
+  assert.doesNotMatch(r.texto, /dangerously|bypassPermissions/)
+})
+
 test('resposta certa pontua em todos os cenários', async () => {
   for (const id of CENARIOS) {
     const r = await com('certo', () => rodarCenario(id))

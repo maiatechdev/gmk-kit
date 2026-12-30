@@ -33,14 +33,14 @@ Se você usa uma das ferramentas não testadas, seu relato é o mais valioso. Pa
 Na pasta do projeto:
 
 ```bash
-npx github:maiatechdev/gmk-kit#v0.23.0
+npx github:maiatechdev/gmk-kit#v0.24.1
 ```
 
 Esta é a versão do beta e **não muda durante a janela do beta**. Se sair uma correção, ela vem em uma tag nova e eu aviso você; aí você roda o comando com a tag nova.
 
-**Antes de instalar o plugin do Claude Code, saiba que ele traz duas dependências pesadas:** a `taste-skill` ocupa mais de 100 MB e a `impeccable` tem hooks próprios e baixa um executável na primeira execução. Em internet lenta isso pode levar minutos. O instalador avisa disso antes de perguntar. Hoje o plugin do Claude Code não deixa as duas de fora; se isso for um problema para você, conte na issue (torná-las opcionais é uma decisão ainda em aberto).
+**Skills de design opcionais (Claude Code):** o instalador pergunta se você quer a `impeccable` (critica, audita e dá acabamento a telas de aplicação) e a `taste-skill` (sites e landing pages sem cara de template). Instalar as duas é o recomendado. Só vale pular para poupar armazenamento (a `taste-skill` ocupa mais de 100 MB e a `impeccable` tem hooks próprios e baixa um executável na primeira execução, o que em internet lenta leva minutos) ou se você já as tem. Sem elas, os agentes usam a `frontend-design`, que já vem no kit.
 
-O assistente pergunta o idioma, o tipo de projeto, as ferramentas, a stack, o modo de trabalho e, no Claude Code, como instalar o plugin. O plugin do Claude Code acompanha o ramo principal, então ele pode mudar entre uma sessão e outra; o [registro de mudanças](CHANGELOG.md) diz o que mudou.
+O assistente pergunta o idioma, o tipo de projeto, as ferramentas, a stack, o modo de trabalho e, no Claude Code, como instalar o plugin e se quer as skills de design. O plugin do Claude Code acompanha o ramo principal, então ele pode mudar entre uma sessão e outra; o [registro de mudanças](CHANGELOG.md) diz o que mudou.
 
 Rodar o instalador de novo é seguro: ele não sobrescreve uma ficha `gmk-*` que você editou (avisa e mantém). Para trocar mesmo assim, use `--forcar`; a sua versão fica salva em `SKILL.md.bak`.
 

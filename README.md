@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-e0b15a" alt="Licença MIT">
   <img src="https://img.shields.io/badge/Agent%20Skills-compat%C3%ADvel-5fc4b8" alt="Formato Agent Skills">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.24.0-181f35" alt="Versão 0.24.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.24.1-181f35" alt="Versão 0.24.1">
   <img src="https://img.shields.io/badge/idioma-pt--BR-181f35" alt="Em português">
 </p>
 
@@ -31,7 +31,7 @@ Pedir tudo a um único assistente mistura decisão de produto, código e revisã
 
 1. **Instale** na pasta do seu projeto (Node.js 18+ e Git). Durante o beta, use a versão fixada:
    ```bash
-   npx github:maiatechdev/gmk-kit#v0.23.0
+   npx github:maiatechdev/gmk-kit#v0.24.1
    ```
 2. **Responda** ao assistente (idioma, tipo de projeto, ferramentas, stack e modo de trabalho). Se escolher o Claude Code, ele oferece abrir a Ágora no fim.
 3. **Chame um agente** com a frase da tabela abaixo para a sua ferramenta e peça uma tarefa pequena.
@@ -92,7 +92,7 @@ claude plugin marketplace add maiatechdev/gmk-kit
 claude plugin install gmk@gmk-kit
 ```
 
-> O plugin traz junto a `taste-skill` (mais de 100 MB) e a `impeccable`, que tem hooks próprios e baixa um executável na primeira execução. O instalador avisa disso antes de perguntar sobre o plugin; em internet lenta, pode levar minutos.
+> As skills de design `impeccable` e `taste-skill` são **opcionais**. O instalador explica o que cada uma dá e pergunta se você quer (`--design=ambas|impeccable|taste-skill|nenhuma`; o padrão é `ambas`, que é o recomendado). Só vale pular para poupar armazenamento (a `taste-skill` ocupa mais de 100 MB; a `impeccable` tem hooks próprios e baixa um executável na primeira execução) ou se você já as tem. Sem elas, os agentes usam a `frontend-design`, que já vem no kit.
 
 ### O que muda entre um e outro
 
@@ -100,7 +100,7 @@ claude plugin install gmk@gmk-kit
 |---|---|---|
 | Os dez agentes e o grafo | sim | sim |
 | `startup-founder` e `frontend-design` | sim | sim |
-| `impeccable` e `taste-skill` | instaladas junto | instale pelos projetos originais |
+| `impeccable` e `taste-skill` | opcionais: o instalador pergunta | instale pelos projetos originais |
 | Agente em contexto separado | sim | depende da ferramenta |
 | Confirmação automática antes de publicar | sim | não: vale a regra escrita no agente |
 | Comando `/gmk:ciclo` | sim | não |
@@ -417,7 +417,7 @@ O kit está em beta. O [guia do testador](BETA.md) diz o que testar, como report
 
 ## Estado do projeto
 
-Em desenvolvimento ativo, versão 0.24. O que mudou em cada versão está no [registro de mudanças](CHANGELOG.md). Ideias, problemas e sugestões de lições são bem-vindos nas issues; para contribuir com código, veja o [CONTRIBUTING.md](CONTRIBUTING.md), e para falhas de segurança, o [SECURITY.md](SECURITY.md).
+Em desenvolvimento ativo, versão 0.24.1. O que mudou em cada versão está no [registro de mudanças](CHANGELOG.md). Ideias, problemas e sugestões de lições são bem-vindos nas issues; para contribuir com código, veja o [CONTRIBUTING.md](CONTRIBUTING.md), e para falhas de segurança, o [SECURITY.md](SECURITY.md).
 
 ## Créditos e licença
 

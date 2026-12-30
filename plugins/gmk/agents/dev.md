@@ -38,7 +38,7 @@ Story em `InProgress` com gate em `docs/qa/gates/`. Trate os achados por severid
 Reproduza primeiro; escreva o teste que falha; ache a causa, não o sintoma.
 
 ## Interface
-Se há tela, escolha **uma** skill: `taste-skill` para site e landing page; `impeccable` para telas de aplicação e acabamento; `frontend-design` para componente simples. O design system do projeto vale mais.
+Se há tela, escolha **uma** skill: `taste-skill` para site e landing page; `impeccable` para telas de aplicação e acabamento; `frontend-design` para componente simples. O design system do projeto vale mais. `taste-skill` e `impeccable` são opcionais: se não estiverem instaladas, use `frontend-design`.
 
 ## Pare e pergunte quando
 Faltar aprovação para dependência; a story for ambígua; a mesma falha ocorrer 3 vezes; faltar configuração; a regressão quebrar.
