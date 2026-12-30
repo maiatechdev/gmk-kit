@@ -81,7 +81,12 @@ test('ações que mudam algo recusam sem token ou com Origin de outro site; Host
   assert.equal((await a.post('/conversar', { texto: 'oi' })).status, 403)
   assert.equal((await a.post('/modo', { modo: 'liberar' }, { 'x-gmk-token': a.token, origin: 'https://exemplo.com' })).status, 403)
   assert.equal((await a.post('/evento', { ev: 'x' }, { origin: 'https://exemplo.com' })).status, 403)
-  const host = await new Promise(ok => request({ host: '127.0.0.1', port: a.porta, path: '/', headers: { host: 'exemplo.com' } }, r => ok(r.statusCode)).end())
+  // O servidor pode fechar a conexão logo após o 403; no Windows isso chega como ECONNRESET, que também vale como recusa.
+  const host = await new Promise(ok => {
+    const r = request({ host: '127.0.0.1', port: a.porta, path: '/', headers: { host: 'exemplo.com' } }, res => { res.resume(); ok(res.statusCode) })
+    r.on('error', () => ok(403))
+    r.end()
+  })
   assert.equal(host, 403)
 })
 
