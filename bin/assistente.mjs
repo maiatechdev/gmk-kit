@@ -8,7 +8,7 @@ export const definirIdioma = id => { T = criarT(id) }
 const colorido = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR
 const verdadeira = colorido && (/truecolor|24bit/i.test(process.env.COLORTERM || '') || Boolean(process.env.WT_SESSION) || process.env.TERM_PROGRAM === 'vscode')
 const cor = (n, t) => (colorido ? `\x1b[${n}m${t}\x1b[0m` : t)
-const rgb = (r, g, b, t) => (verdadeira ? `\x1b[38;2;${r};${g};${b}m${t}\x1b[0m` : cor(33, t))
+const rgb = (r, g, b, t, reserva = 33) => (verdadeira ? `\x1b[38;2;${r};${g};${b}m${t}\x1b[0m` : cor(reserva, t))
 const sem = t => t.replace(/\x1b\[[0-9;]*m/g, '')
 
 export const dim = t => cor(2, t)
@@ -17,12 +17,15 @@ export const ouro = t => cor(33, t)
 export const verde = t => cor(32, t)
 export const agua = t => rgb(95, 196, 184, t)
 export const ouroVivo = t => rgb(224, 177, 90, t)
+export const creme = t => rgb(243, 239, 230, t, 97)
+export const suave = t => rgb(154, 163, 189, t, 90)
+const linhaFina = t => rgb(58, 68, 102, t, 90)
 
 // Letras desenhadas em pixels (# é aceso). Cada linha de texto mostra dois pixels, com meios-blocos.
 const LETRAS = {
-  G: ['  ######  ', ' ##    ## ', '##      ##', '##        ', '##        ', '##   #####', '##      ##', '##      ##', ' ##    ## ', '  ######  '],
-  M: ['##       ##', '###     ###', '####   ####', '## ## ## ##', '##  ###  ##', '##   #   ##', '##       ##', '##       ##', '##       ##', '##       ##'],
-  K: ['##     ##', '##    ## ', '##   ##  ', '##  ##   ', '#####    ', '#####    ', '##  ##   ', '##   ##  ', '##    ## ', '##     ##']
+  G: ['  ########  ', ' ###    ### ', '###      ###', '###         ', '###         ', '###   ######', '###      ###', '###      ###', ' ###    ### ', '  ########  '],
+  M: ['###       ###', '####     ####', '#####   #####', '### ##### ###', '###  ###  ###', '###   #   ###', '###       ###', '###       ###', '###       ###', '###       ###'],
+  K: ['###     ###', '###    ### ', '###   ###  ', '###  ###   ', '#######    ', '#######    ', '###  ###   ', '###   ###  ', '###    ### ', '###     ###']
 }
 
 // Filósofo em pixels: p pele, b barba, t toga, g louro, e olho.
@@ -38,28 +41,23 @@ const FILOSOFO = [
   'ttttttttttt',
   'ttttttttttt'
 ]
-const PALETA = { p: [236, 196, 160], b: [232, 232, 238], t: [95, 196, 184], g: [224, 177, 90], e: [24, 31, 53] }
+const PALETA = { p: [236, 196, 160], b: [232, 232, 238], t: [224, 177, 90], g: [95, 196, 184], e: [24, 31, 53] }
 
-// Os dez do time, cada um com uma cor.
-const TIME = [
-  ['Sócrates', [224, 177, 90]], ['Platão', [200, 160, 220]], ['Aristóteles', [140, 180, 230]], ['Zenão', [120, 200, 170]], ['Pitágoras', [230, 140, 120]],
-  ['Epicuro', [240, 190, 120]], ['Kepler', [150, 200, 240]], ['Arquimedes', [170, 220, 150]], ['Galileu', [220, 150, 190]], ['Heráclito', [240, 130, 100]]
-]
+// Os dez do time.
+const TIME = ['Sócrates', 'Platão', 'Aristóteles', 'Zenão', 'Pitágoras', 'Epicuro', 'Kepler', 'Arquimedes', 'Galileu', 'Heráclito']
 
 const mistura = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t))
 const fgbg = (f, b, ch) => `\x1b[38;2;${f.join(';')}${b ? `;48;2;${b.join(';')}` : ''}m${ch}\x1b[0m`
 
 function pixelsDoTitulo() {
   const letras = ['G', 'M', 'K'].map(l => LETRAS[l])
-  return LETRAS.G.map((_, r) => letras.map(l => l[r]).join('  '))
+  return LETRAS.G.map((_, r) => letras.map(l => l[r]).join('   '))
 }
 
 // Título grande em gradiente, o filósofo ao lado, o time e a versão.
 export function banner(versao) {
   const pix = pixelsDoTitulo()
   const largura = pix[0].length
-  const c0 = [224, 177, 90]
-  const c1 = [95, 196, 184]
   const linhas = []
   for (let k = 0; k < 5; k++) {
     let l = ''
@@ -67,8 +65,7 @@ export function banner(versao) {
       const topo = pix[2 * k][x] === '#'
       const base = pix[2 * k + 1][x] === '#'
       const ch = topo && base ? '█' : topo ? '▀' : base ? '▄' : ' '
-      const [r, g, b] = mistura(c0, c1, x / largura)
-      l += ch === ' ' ? ' ' : rgb(r, g, b, ch)
+      l += ch === ' ' ? ' ' : creme(ch)
     }
     if (verdadeira) {
       l += '    '
@@ -80,9 +77,9 @@ export function banner(versao) {
     }
     linhas.push('  ' + l)
   }
-  const nomes = (de, ate) => TIME.slice(de, ate).map(([n, c]) => rgb(c[0], c[1], c[2], n)).join(dim(' · '))
-  const regua = dim('─'.repeat(Math.min(largura + 4 + FILOSOFO[0].length, (process.stdout.columns || 80) - 4)))
-  console.log(`\n${linhas.join('\n')}\n\n  ${forte(T.tagline)} ${dim('·')} ${agua(T.tagline2)} ${dim('· ' + T.versao(versao))}\n  ${nomes(0, 5)}\n  ${nomes(5, 10)}\n  ${regua}\n`)
+  const nomes = (de, ate) => TIME.slice(de, ate).map(n => suave(n)).join(linhaFina(' · '))
+  const regua = linhaFina('─'.repeat(Math.min(largura + 4 + FILOSOFO[0].length, (process.stdout.columns || 80) - 4)))
+  console.log(`\n${linhas.join('\n')}\n\n  ${ouroVivo(T.tagline)} ${linhaFina('·')} ${suave(T.tagline2)} ${linhaFina('·')} ${suave(T.versao(versao))}\n  ${nomes(0, 5)}\n  ${nomes(5, 10)}\n  ${regua}\n`)
 }
 
 export const etapa = (n, titulo) => console.log(`\n  ${ouroVivo((n ? n + ' ' : '') + '·')} ${forte(titulo)}`)
