@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-e0b15a" alt="Licença MIT">
   <img src="https://img.shields.io/badge/Agent%20Skills-compat%C3%ADvel-5fc4b8" alt="Formato Agent Skills">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.22.1-181f35" alt="Versão 0.22.1">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.23.0-181f35" alt="Versão 0.23.0">
   <img src="https://img.shields.io/badge/idioma-pt--BR-181f35" alt="Em português">
 </p>
 
@@ -27,17 +27,30 @@ Pedir tudo a um único assistente mistura decisão de produto, código e revisã
 
 ## Instalação
 
+### Em 10 minutos, em 3 passos
+
+1. **Instale** na pasta do seu projeto (Node.js 18+ e Git). Durante o beta, use a versão fixada:
+   ```bash
+   npx github:maiatechdev/gmk-kit#v0.23.0
+   ```
+2. **Responda** ao assistente (idioma, tipo de projeto, ferramentas, stack e modo de trabalho). Se escolher o Claude Code, ele oferece abrir a Ágora no fim.
+3. **Chame um agente** com a frase da tabela abaixo para a sua ferramenta e peça uma tarefa pequena.
+
+Durante a janela do beta, a versão indicada acima não muda. Correções saem em uma tag nova, e o aviso vem pelo guia do testador. Está testando? Leia o [BETA.md](BETA.md): ele diz o que conferir e como reportar.
+
 O caminho mais curto é um comando só, que pergunta a ferramenta, o idioma, a stack e o modo de trabalho (veja [Instalação em um comando](#instalação-em-um-comando)). O modelo (Claude, GPT, Gemini e outros) é o que a ferramenta estiver usando.
 
-| Ferramenta | Como instalar | Como chamar um agente |
-|---|---|---|
-| Codex | `npx github:maiatechdev/gmk-kit` | `$gmk-sm` |
-| Cursor (Grok Build) | `npx github:maiatechdev/gmk-kit` | `/gmk-sm` |
-| GitHub Copilot | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` |
-| Antigravity | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` |
-| Gemini CLI | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` |
-| OpenCode | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` |
-| Claude Code | `npx github:maiatechdev/gmk-kit` ou plugin (abaixo) | `/gmk:sm` |
+| Ferramenta | Como instalar | Como chamar um agente | Uso dos agentes |
+|---|---|---|---|
+| Codex | `npx github:maiatechdev/gmk-kit` | `$gmk-sm` | não testado ainda |
+| Cursor (Grok Build) | `npx github:maiatechdev/gmk-kit` | `/gmk-sm` | não testado ainda |
+| GitHub Copilot | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` | não testado ainda |
+| Antigravity | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` | não testado ainda |
+| Gemini CLI | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` | não testado ainda |
+| OpenCode | `npx github:maiatechdev/gmk-kit` | peça a skill `gmk-sm` | não testado ainda |
+| Claude Code | `npx github:maiatechdev/gmk-kit` ou plugin (abaixo) | `/gmk:sm` | testado |
+
+Nas ferramentas marcadas "não testado ainda", só a instalação dos arquivos foi conferida. Se você usa uma delas, o [BETA.md](BETA.md) pede três confirmações: se a ferramenta achou a skill, se o comando de chamada funcionou e se o grafo respondeu.
 
 ### Instalação em um comando
 
@@ -53,7 +66,7 @@ Um assistente abre no terminal, com o título do kit e caixas de seleção:
 2. **Tipo de projeto:** novo ou existente. Em projeto existente, os agentes leem o que já há e seguem os padrões atuais, e o arquiteto pode mapear o sistema antes de mudar código.
 3. **Ferramentas:** marque as que você usa (Claude Code, Codex, Cursor, GitHub Copilot, Antigravity, Gemini CLI, OpenCode). Pode marcar mais de uma.
 4. **Stack:** o assistente lê os arquivos de projeto (`package.json`, `.csproj`, `pyproject.toml`, `go.mod` e parecidos) e propõe a que achou. Você pode confirmar, descrever a sua ou **deixar os agentes decidirem**: nesse caso o arquiteto propõe duas ou três opções, registra a escolhida em `docs/adr/` e espera a sua aprovação.
-5. **Modo de trabalho:** assistido (pedem aprovação a cada etapa do ciclo), equilibrado (padrão: fazem o rotineiro e perguntam nas decisões) ou autônomo (seguem o ciclo e só param em decisões e antes de publicar). A confirmação antes de publicar vale nos três.
+5. **Modo de trabalho:** assistido (pedem aprovação a cada etapa do ciclo), equilibrado (padrão: fazem o rotineiro e perguntam nas decisões) ou autônomo (seguem o ciclo e só param em decisões e antes de publicar). A confirmação antes de publicar vale nos três. Nos comandos dos agentes os mesmos modos se chamam `plano`, `interativo` e `autônomo`, nessa ordem.
 6. **Claude Code:** instala o plugin neste projeto, para todos os seus projetos ou só mostra os comandos, e copia as regras por tipo de arquivo para `.claude/rules/`.
 
 O resultado: os agentes em `.agents/skills/` (formato Agent Skills) e o grafo em `.gmk/` para as ferramentas que não são o Claude Code, o plugin no Claude Code, e um bloco no arquivo de contexto de cada ferramenta (`CLAUDE.md`, `AGENTS.md` ou `GEMINI.md`) com o idioma, o tipo de projeto, a stack e o modo. O bloco fica entre marcadores `GMK:INÍCIO` e `GMK:FIM`: rodar de novo troca só ele e não mexe no resto do arquivo.
@@ -79,7 +92,7 @@ claude plugin marketplace add maiatechdev/gmk-kit
 claude plugin install gmk@gmk-kit
 ```
 
-> O plugin traz junto a `taste-skill` (mais de 100 MB) e a `impeccable`, que tem hooks próprios e baixa um executável na primeira execução.
+> O plugin traz junto a `taste-skill` (mais de 100 MB) e a `impeccable`, que tem hooks próprios e baixa um executável na primeira execução. O instalador avisa disso antes de perguntar sobre o plugin; em internet lenta, pode levar minutos.
 
 ### O que muda entre um e outro
 
@@ -94,7 +107,7 @@ claude plugin install gmk@gmk-kit
 | Regras por tipo de arquivo (`/gmk:regras`) | sim | não |
 | Proteção de arquivos | sim | não: vale a constituição escrita no agente |
 
-O kit precisa de acesso aos arquivos do projeto, então não funciona em um chat comum. O assistente de instalação foi testado no Windows com o Claude Code. Para as demais ferramentas, a instalação dos arquivos foi verificada, mas o uso dos agentes dentro de cada uma ainda não foi testado. Se algo falhar, abra uma issue.
+O kit precisa de acesso aos arquivos do projeto, então não funciona em um chat comum. O assistente de instalação foi testado no Windows com o Claude Code. Para as demais ferramentas, a instalação dos arquivos foi verificada, mas o uso dos agentes dentro de cada uma ainda não foi testado. A suíte de testes automáticos (`npm test`) cobre o instalador, o desinstalador, os hooks, o grafo e as rotas da Ágora, e roda no CI em Windows, Linux e macOS com Node 18 e 22. Se algo falhar, abra uma issue.
 
 ## O time
 
@@ -198,6 +211,8 @@ No time completo, os agentes de planejamento tomaram decisões que o pedido não
 </p>
 
 Cada lição é um arquivo Markdown ligado a papéis e tecnologias. **Os agentes só leem as aprovadas**, e toda lição nova começa como candidata. Quem decide o que vira regra é você. As nove lições iniciais já vêm aprovadas, e você pode aposentar as que não servirem ao seu projeto.
+
+Para propor uma lição sem editar arquivo à mão: `node .gmk/scripts/grafo.mjs nova "Título" --papeis=dev,qa --stack=node --fazer="..." --verificar="..."`. Ela nasce como candidata, com número novo (nunca sobrescreve outra), e só os agentes passam a lê-la depois que você roda `aprovar`.
 
 <p align="center">
   <img src="assets/terminal.svg" alt="Saída do comando que lista as nove lições iniciais" width="70%">
@@ -396,13 +411,13 @@ A constelação de práticas também abre sozinha com `node .gmk/scripts/grafo.m
 O kit está em beta. O [guia do testador](BETA.md) diz o que testar, como reportar e como remover; o [SEGURANCA.md](SEGURANCA.md) explica o que o kit faz na sua máquina. Em resumo:
 
 - **Testado:** o assistente de instalação no Windows com o Claude Code, e o Claude Code com a Ágora em uso real.
-- **Pouco ou não testado:** Linux (só em ambiente de teste), macOS, Node 18 (o mínimo declarado, mas o desenvolvimento foi na 22) e o uso dos agentes dentro de Codex, Cursor, GitHub Copilot, Antigravity, Gemini CLI e OpenCode.
+- **Pouco ou não testado à mão:** Linux (só em ambiente de teste), macOS, Node 18 (o mínimo declarado, mas o desenvolvimento foi na 22; a suíte automática passa a cobrir essas combinações no CI) e o uso dos agentes dentro de Codex, Cursor, GitHub Copilot, Antigravity, Gemini CLI e OpenCode.
 - **Privacidade:** o kit não envia dados para lugar nenhum e não tem telemetria própria. A Ágora escuta só em `127.0.0.1`, e o que ela registra fica no seu projeto, em `.gmk/`.
 - **Remover:** `npx github:maiatechdev/gmk-kit desinstalar` mostra o que seria removido; com `--sim` remove.
 
 ## Estado do projeto
 
-Em desenvolvimento ativo, versão 0.22. O que mudou em cada versão está no [registro de mudanças](CHANGELOG.md). Ideias, problemas e sugestões de lições são bem-vindos nas issues.
+Em desenvolvimento ativo, versão 0.23. O que mudou em cada versão está no [registro de mudanças](CHANGELOG.md). Ideias, problemas e sugestões de lições são bem-vindos nas issues; para contribuir com código, veja o [CONTRIBUTING.md](CONTRIBUTING.md), e para falhas de segurança, o [SECURITY.md](SECURITY.md).
 
 ## Créditos e licença
 

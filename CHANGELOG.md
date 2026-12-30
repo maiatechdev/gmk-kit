@@ -2,6 +2,37 @@
 
 Para versões anteriores à 0.18.0, veja o histórico do Git.
 
+## 0.23.0
+
+Correções antes do beta fechado. Instalações antigas continuam valendo: o bloco entre marcadores, `.agents/skills/gmk-*`, `.gmk/knowledge`, os comandos e as opções atuais seguem iguais.
+
+**Perda de arquivos e segurança**
+- Rodar o instalador de novo **não sobrescreve mais uma ficha `gmk-*` que você editou**: ele mantém, avisa e, com `--forcar`, troca guardando a sua em `SKILL.md.bak`. O kit passa a guardar em `.gmk/manifesto.json` o hash do que instalou, para saber distinguir ficha de versão antiga (atualiza sem aviso) de edição sua.
+- `desinstalar` só apaga fichas `gmk-*` iguais ao que o kit gera. As editadas, e qualquer `gmk-*` que você criou, ficam e aparecem uma a uma em "Vai manter". Também apaga `.gmk/uso.jsonl` e o manifesto (a não ser que você use `--tudo`, que apaga tudo em `.gmk`), mantém `.gmk/knowledge` e lista o que sobrou em `.gmk/agora`.
+- A Ágora **nunca executa** `.gmk/scripts/grafo.mjs` do projeto observado: usa o `grafo.mjs` do kit e lê só os dados de `.gmk/knowledge` (variável `GMK_CONHECIMENTO`).
+- Falha ao montar o grafo não derruba mais a Ágora (antes podia terminar em `ERR_HTTP_HEADERS_SENT`): a rota responde erro 500 tratado e o servidor segue no ar.
+- `agora` reescreve `.claude/settings.local.json` mantendo recuo, fim de linha e quebra final; grava a configuração antes de copiar os ganchos e desfaz tudo se a cópia falhar. A configuração de telemetria (`--otel`) também mantém a formatação. `agora --desligar` lista o que ficou em `.gmk/agora/`.
+- O instalador avisa, antes de perguntar sobre o plugin, que ele traz `taste-skill` (mais de 100 MB) e `impeccable` (hooks próprios e um executável baixado na primeira execução).
+
+**Opções, bloco de contexto e fichas**
+- Opções desconhecidas, valores inválidos (`--plugin`, `--idioma`, `--ferramentas=` vazio), pasta de destino inexistente ou que é arquivo, e erros de permissão agora terminam com mensagem curta, código de saída 1 e **nada instalado**. `GMK_DEPURAR=1` mostra a pilha.
+- O bloco de contexto preserva o fim de linha predominante (CRLF ou LF), recusa instalar se achar um marcador sem par (sem gravar nada), junta blocos duplicados em um só e avisa. O `desinstalar` trata os mesmos casos.
+- As fichas instaladas fora do Claude Code não mandam mais usar `impeccable` ou `taste-skill` como se estivessem instaladas: dizem como obtê-las nos projetos originais.
+- `guarda-push.mjs` não quebra com entrada vazia ou inválida.
+- A detecção de stack lê as chaves de dependência quando o `package.json` é JSON válido, então um script que só cita `react` não vira "React".
+
+**Grafo**
+- Novo `grafo.mjs nova "<título>" --papeis=a,b [--stack=x] [--fazer=…] [--verificar=…]`: cria uma lição candidata com número novo, sem sobrescrever nenhuma.
+- `consultar` mostra primeiro as lições da stack pedida e depois as mais recentes, e diz quantas aprovadas ficaram de fora quando passa de dez. Lição com cabeçalho inválido é ignorada com aviso em vez de quebrar o grafo.
+
+**Instalador**
+- Em cada pergunta, o número da opção (1 a 9) também escolhe, e no modo de múltipla escolha marca. Em terminal estreito as linhas são cortadas para não desalinhar o redesenho. `NO_COLOR` já era respeitado e agora é testado.
+- O texto do modo de trabalho no arquivo de contexto diz a que modo dos agentes ele corresponde (assistido = `plano`, equilibrado = `interativo`, autônomo = `autônomo`).
+
+**Testes e documentos**
+- Suíte automática com o executor nativo do Node (`npm test`), sem dependências novas: instalador, desinstalador, hooks, grafo, stack e rotas da Ágora. CI em Windows, Linux e macOS com Node 18 e 22 (`.github/workflows/testes.yml`).
+- `CONTRIBUTING.md`, `SECURITY.md`; README com o caminho de 10 minutos e a coluna "não testado ainda"; BETA.md com critérios de sucesso, perguntas de fechamento e os avisos novos; campo "Como você chamou o agente" no modelo de issue; `.gmk/` no `.gitignore`.
+
 ## 0.22.1
 
 - Ao fim do instalador, com o Claude Code escolhido, ele pergunta "Abrir a Ágora agora?" e, se sim, abre o escritório e o navegador: instalar e usar em um comando só. Sem perguntas, `--agora` faz o mesmo. `agora --navegador` abre o navegador por conta própria.

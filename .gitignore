@@ -3,3 +3,4 @@ grafo.html
 node_modules/
 package-lock.json
 uso.jsonl
+.gmk/

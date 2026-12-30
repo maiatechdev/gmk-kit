@@ -1,6 +1,6 @@
 {
   "name": "gmk-kit",
-  "version": "0.22.1",
+  "version": "0.23.0",
   "description": "Dez agentes de produto e desenvolvimento, com grafo de práticas revisadas",
   "bin": {
     "gmk-kit": "bin/instalar.mjs"
@@ -14,6 +14,7 @@
   },
   "license": "MIT",
   "scripts": {
+    "test": "node --test",
     "build:agora": "node agora/build.mjs"
   },
   "devDependencies": {
