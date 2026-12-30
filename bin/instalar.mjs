@@ -5,7 +5,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { spawnSync } from 'node:child_process'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { escolher, marcar, perguntar, interativo, forte, dim, ouro, verde } from './assistente.mjs'
+import { escolher, marcar, perguntar, interativo, forte, dim, verde, agua, banner, etapa, quadro } from './assistente.mjs'
 import { detectarStack } from './stack.mjs'
 
 const origem = join(dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'gmk')
@@ -78,20 +78,22 @@ function stackPorFlag(destino, valor) {
 }
 
 async function assistente(destino, pastaInformada) {
-  console.log(`\n${ouro('GMK Kit')} ${dim('· dez agentes por papel, com grafo de práticas')}\n`)
+  banner(JSON.parse(readFileSync(join(origem, '..', '..', 'package.json'), 'utf8')).version)
   if (!pastaInformada) {
-    const pasta = await perguntar('Pasta do projeto', destino)
+    const pasta = await perguntar('Em qual pasta instalar?', destino)
     destino = resolve(pasta)
     if (!existsSync(destino)) {
       console.error('Pasta não encontrada: ' + destino)
       process.exit(1)
     }
   }
+  etapa(1, 'Ferramentas')
   const ferramentas = await marcar('Quais ferramentas de IA você usa neste projeto?', FERRAMENTAS.map(f => ({
     valor: f.valor, rotulo: f.rotulo, dica: f.valor === 'claude' ? 'plugin com comandos, hooks e regras' : ''
   })), [])
 
   const detectada = detectarStack(destino)
+  etapa(2, 'Stack do projeto')
   let stack
   const opcoesStack = [
     ...(detectada ? [{ valor: 'detectada', rotulo: `Usar a stack do projeto: ${detectada.rotulo}`, dica: 'detectada pelos arquivos' }] : []),
@@ -107,6 +109,7 @@ async function assistente(destino, pastaInformada) {
 
   let plugin = null
   if (ferramentas.includes('claude')) {
+    etapa(3, 'Claude Code')
     plugin = await escolher('Como instalar o plugin no Claude Code?', [
       { valor: 'projeto', rotulo: 'Neste projeto', dica: 'recomendado: vale para quem clonar o repositório' },
       { valor: 'usuario', rotulo: 'Para todos os meus projetos' },
@@ -114,10 +117,13 @@ async function assistente(destino, pastaInformada) {
     ])
   }
 
-  console.log(`\n${forte('Resumo')}
-  Pasta:       ${destino}
-  Ferramentas: ${ferramentas.map(id => FERRAMENTAS.find(f => f.valor === id).rotulo).join(', ')}
-  Stack:       ${stack.modo === 'definida' ? stack.rotulo : 'os agentes decidem (o arquiteto propõe e você aprova)'}${plugin ? `\n  Plugin:      ${{ projeto: 'neste projeto', usuario: 'para todos os projetos', manual: 'comandos para rodar depois' }[plugin]}` : ''}\n`)
+  etapa(ferramentas.includes('claude') ? 4 : 3, 'Confirmação')
+  quadro('Resumo', [
+    `Pasta        ${destino}`,
+    `Ferramentas  ${ferramentas.map(id => FERRAMENTAS.find(f => f.valor === id).rotulo).join(', ')}`,
+    `Stack        ${stack.modo === 'definida' ? stack.rotulo : 'os agentes decidem (o arquiteto propõe, você aprova)'}`,
+    ...(plugin ? [`Plugin       ${{ projeto: 'neste projeto', usuario: 'para todos os projetos', manual: 'comandos para rodar depois' }[plugin]}`] : [])
+  ])
   const ok = await escolher('Instalar?', [{ valor: true, rotulo: 'Sim' }, { valor: false, rotulo: 'Cancelar' }])
   if (!ok) {
     console.log('Nada foi alterado.')
@@ -150,16 +156,17 @@ function executar({ destino, ferramentas, stack, plugin }) {
     } else manual = true
   }
 
-  console.log(`\n${verde('GMK Kit instalado')} em ${destino}\n${feito.map(l => '- ' + l).join('\n')}`)
-  if (manual) console.log(`\nPara o Claude Code, rode:\n  claude plugin marketplace add maiatechdev/gmk-kit\n  claude plugin install gmk@gmk-kit`)
-  console.log(`\n${forte('Como chamar um agente')}\n${ferramentas.map(id => {
+  console.log()
+  quadro(verde('✔ GMK Kit instalado'), [`em ${destino}`, '', ...feito.map(l => '• ' + l)])
+  if (manual) console.log(`\n  Para o Claude Code, rode:\n    claude plugin marketplace add maiatechdev/gmk-kit\n    claude plugin install gmk@gmk-kit`)
+  console.log(`\n  ${forte('Como chamar um agente')}\n${ferramentas.map(id => {
     const f = FERRAMENTAS.find(x => x.valor === id)
-    return `  ${f.rotulo.padEnd(15)} ${f.chamar}`
+    return `    ${f.rotulo.padEnd(15)} ${agua(f.chamar)}`
   }).join('\n')}`)
   console.log(stack?.modo === 'decidir'
-    ? `\nPróximo passo: peça ao agente arquiteto para propor a stack do projeto. Ele registra a decisão em docs/adr/ e espera a sua aprovação.`
-    : `\nPróximo passo: peça ao agente analista ou ao PM para começar pelo que o projeto precisa resolver.`)
-  if (outras.length) console.log('Ver o grafo:  node .gmk/scripts/grafo.mjs interface')
+    ? `\n  Próximo passo: peça ao agente arquiteto para propor a stack do projeto. Ele registra a decisão em docs/adr/ e espera a sua aprovação.`
+    : `\n  Próximo passo: peça ao agente analista ou ao PM para começar pelo que o projeto precisa resolver.`)
+  if (outras.length) console.log('  Ver o grafo:  node .gmk/scripts/grafo.mjs interface')
 }
 
 function instalarSkills(destino) {
