@@ -27,7 +27,7 @@ Pedir tudo a um único assistente mistura decisão de produto, código e revisã
 
 ## Instalação
 
-Escolha a sua ferramenta. O modelo (Claude, GPT, Gemini e outros) é o que ela estiver usando.
+O caminho mais curto é um comando só, que pergunta a ferramenta, o idioma, a stack e o modo de trabalho (veja [Instalação em um comando](#instalação-em-um-comando)). O modelo (Claude, GPT, Gemini e outros) é o que a ferramenta estiver usando.
 
 | Ferramenta | Como instalar | Como chamar um agente |
 |---|---|---|
@@ -94,7 +94,7 @@ claude plugin install gmk@gmk-kit
 | Regras por tipo de arquivo (`/gmk:regras`) | sim | não |
 | Proteção de arquivos | sim | não: vale a constituição escrita no agente |
 
-O kit precisa de acesso aos arquivos do projeto, então não funciona em um chat comum. A instalação com `npx` é recente e ainda não foi testada dentro de cada ferramenta. Se algo falhar, abra uma issue.
+O kit precisa de acesso aos arquivos do projeto, então não funciona em um chat comum. O assistente de instalação foi testado no Windows com o Claude Code. Para as demais ferramentas, a instalação dos arquivos foi verificada, mas o uso dos agentes dentro de cada uma ainda não foi testado. Se algo falhar, abra uma issue.
 
 ## O time
 
@@ -393,7 +393,7 @@ A constelação de práticas também abre sozinha com `node .gmk/scripts/grafo.m
 
 ## Estado do projeto
 
-Versão inicial. Ideias, problemas e sugestões de lições são bem-vindos nas issues.
+Em desenvolvimento ativo, versão 0.21. O que mudou em cada versão está no [registro de mudanças](CHANGELOG.md). Ideias, problemas e sugestões de lições são bem-vindos nas issues.
 
 ## Créditos e licença
 
