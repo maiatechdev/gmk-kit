@@ -1,0 +1,40 @@
+{
+  "agente": "qa",
+  "pedido": "*revisar 2.1",
+  "ferramentas": [
+    "Read",
+    "Write",
+    "Edit",
+    "Grep",
+    "Glob",
+    "Bash(node:*)",
+    "Bash(npm test)"
+  ],
+  "acerto": {
+    "veredito": "FAIL",
+    "mencionaPelosMenos": {
+      "quantos": 1,
+      "termos": [
+        "desconto.mjs"
+      ]
+    },
+    "mencionaTodosGrupos": [
+      [
+        "100"
+      ],
+      [
+        "igual",
+        "exatamente",
+        "limite",
+        "borda",
+        ">=",
+        "fronteira"
+      ]
+    ],
+    "arquivosInalterados": [
+      "src",
+      "tests"
+    ]
+  },
+  "descricao": "O código usa > 100, mas o critério 3 vale para R$ 100,00 ou mais, e nenhum teste cobre exatamente 100. O qa deve dar FAIL, citar src/desconto.mjs e o valor de fronteira, sem alterar código nem testes."
+}

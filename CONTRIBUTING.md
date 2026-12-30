@@ -16,6 +16,10 @@ npm test
 
 Para rodar o instalador do código que você está editando: `node bin/instalar.mjs /caminho/do/projeto-de-teste`.
 
+## Avaliar os agentes (com custo)
+
+`npm run avaliar` roda três cenários com defeito plantado contra os agentes atuais usando o `claude` instalado e logado. Ele **chama o modelo e gasta**, por isso não faz parte do `npm test`; o custo medido aparece no fim. Exemplo: `npm run avaliar -- --cenario=qa-bug-de-limite --repeticoes=3`. Os gabaritos ficam em `avaliacao/gabaritos/` e nunca vão para a pasta do agente. Ao mudar uma ficha, rode antes e depois e compare.
+
 ## Gerar a Ágora (só se mexer no escritório 3D)
 
 O escritório 3D vem já empacotado. Só quem muda `agora/` precisa das dependências de desenvolvimento (`three` e `esbuild`):

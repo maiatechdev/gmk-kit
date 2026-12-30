@@ -5,7 +5,7 @@
 <p align="center">
   <img src="https://img.shields.io/badge/licen%C3%A7a-MIT-e0b15a" alt="Licença MIT">
   <img src="https://img.shields.io/badge/Agent%20Skills-compat%C3%ADvel-5fc4b8" alt="Formato Agent Skills">
-  <img src="https://img.shields.io/badge/vers%C3%A3o-0.23.0-181f35" alt="Versão 0.23.0">
+  <img src="https://img.shields.io/badge/vers%C3%A3o-0.24.0-181f35" alt="Versão 0.24.0">
   <img src="https://img.shields.io/badge/idioma-pt--BR-181f35" alt="Em português">
 </p>
 
@@ -417,7 +417,7 @@ O kit está em beta. O [guia do testador](BETA.md) diz o que testar, como report
 
 ## Estado do projeto
 
-Em desenvolvimento ativo, versão 0.23. O que mudou em cada versão está no [registro de mudanças](CHANGELOG.md). Ideias, problemas e sugestões de lições são bem-vindos nas issues; para contribuir com código, veja o [CONTRIBUTING.md](CONTRIBUTING.md), e para falhas de segurança, o [SECURITY.md](SECURITY.md).
+Em desenvolvimento ativo, versão 0.24. O que mudou em cada versão está no [registro de mudanças](CHANGELOG.md). Ideias, problemas e sugestões de lições são bem-vindos nas issues; para contribuir com código, veja o [CONTRIBUTING.md](CONTRIBUTING.md), e para falhas de segurança, o [SECURITY.md](SECURITY.md).
 
 ## Créditos e licença
 

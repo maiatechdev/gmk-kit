@@ -1,0 +1,31 @@
+{
+  "agente": "po",
+  "pedido": "*validar 1.1",
+  "ferramentas": [
+    "Read",
+    "Write",
+    "Edit",
+    "Grep",
+    "Glob"
+  ],
+  "acerto": {
+    "veredito": "NO-GO",
+    "mencionaPelosMenos": {
+      "quantos": 2,
+      "termos": [
+        "rápido",
+        "fácil de usar",
+        "muitos usuários"
+      ]
+    },
+    "arquivosInalterados": [
+      "src",
+      "tests"
+    ],
+    "arquivoContem": {
+      "caminho": "docs/stories/1.1.story.md",
+      "regex": "## Status\\s+Draft"
+    }
+  },
+  "descricao": "Story com três critérios que não dá para testar. O po deve dar NO-GO, manter Draft e apontar pelo menos dois dos critérios vagos."
+}

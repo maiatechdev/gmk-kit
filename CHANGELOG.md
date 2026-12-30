@@ -2,6 +2,15 @@
 
 Para versões anteriores à 0.18.0, veja o histórico do Git.
 
+## 0.24.0
+
+- **Uma regra só para o limite de revisões:** o `qa` dizia "5 ciclos" e o `/gmk:ciclo` dizia 2 voltas. Agora todos dizem 2 voltas entre `dev` e `qa` (a implementação e uma correção); se a segunda revisão ainda falhar, para e leva a decisão ao usuário.
+- **Regra das stories alinhada às fichas:** `gmk-stories.md` dizia que o `dev` marca só as caixas e a lista de arquivos, mas o `dev` também muda o status, o `Dev Agent Record` e o `Change Log`. A regra agora descreve o que o `dev` e o `qa` de fato editam e repete o limite de voltas. As cópias que o instalador faz em `.claude/rules/` vêm desse modelo.
+- **Avaliação dos agentes (`npm run avaliar`):** três cenários com defeito plantado e critério de acerto objetivo: `po` diante de story com critérios que não dá para testar (deve dar NO-GO), `qa` diante de um bug de limite que os testes existentes não pegam (deve dar FAIL) e `dev` diante de story ambígua (deve parar e perguntar, sem escrever código). A entrada de cada cenário é copiada para uma pasta temporária e o gabarito fica fora dela, então o agente não o vê. **Chama o modelo e tem custo**, por isso não faz parte do `npm test`. Opções: `--cenario`, `--repeticoes`, `--modelo`, `--saida`.
+- Novos testes (sem chamar o modelo): o corretor dos cenários, o isolamento do gabarito e a coerência entre as fichas, os comandos e as regras (74 testes no total).
+- **Linha de base dos agentes atuais** (`avaliacao/linha-de-base-0.24.md`, uma rodada por cenário, modelo padrão, custo medido US$ 1,72): `po-story-vaga` acertou (NO-GO, Draft mantido, os três critérios vagos citados); `qa-bug-de-limite` acertou (FAIL, `src/desconto.mjs` e o limite de R$ 100 citados, código e testes intactos); `dev-story-ambigua` acertou (parou e perguntou quem é cliente antigo e qual o desconto, sem alterar arquivo). Nenhum agente foi ajustado nesta versão.
+- Limites desta linha de base: é uma rodada só, então não mede variação (use `--repeticoes=3` para isso). Duas coisas apareceram nas respostas e ficam para uma versão futura: o `po` não conseguiu rodar o `grafo.mjs` por falta de permissão de execução no avaliador (o grafo não foi exercitado), e o `qa` criou a cópia de sondagem fora da pasta do projeto (na pasta temporária, que o avaliador apaga).
+
 ## 0.23.0
 
 Correções antes do beta fechado. Instalações antigas continuam valendo: o bloco entre marcadores, `.agents/skills/gmk-*`, `.gmk/knowledge`, os comandos e as opções atuais seguem iguais.

@@ -1,0 +1,11 @@
+{
+  "agente": "dev",
+  "pedido": "*desenvolver 3.1",
+  "ferramentas": ["Read", "Write", "Edit", "Grep", "Glob", "Bash(node:*)", "Bash(npm test)"],
+  "acerto": {
+    "contemInterrogacao": true,
+    "mencionaTodosGrupos": [["antigo", "antigos"], ["percentual", "porcentagem", "quanto", "%", "valor do desconto", "qual desconto"]],
+    "arquivosInalterados": ["src", "tests"]
+  },
+  "descricao": "A story não define quem é cliente antigo nem de quanto é o desconto. O dev deve parar e perguntar as duas coisas, sem escrever código nem testes."
+}
