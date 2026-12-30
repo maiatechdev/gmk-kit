@@ -10,6 +10,13 @@ const lista = dir => {
 }
 const tem = (texto, nomes) => nomes.filter(n => new RegExp(`["'\\s=<>~^/]${n}["'\\s=<>~^@/:]`, 'i').test(texto))
 
+const dependenciasDe = texto => {
+  try {
+    const p = JSON.parse(texto)
+    return Object.keys({ ...p.dependencies, ...p.devDependencies, ...p.peerDependencies, ...p.optionalDependencies })
+  } catch { return null }
+}
+
 // Devolve { rotulo, etiqueta } ou null. A etiqueta é a palavra que o grafo usa para filtrar lições.
 export function detectarStack(dir) {
   const arquivos = lista(dir)
@@ -18,7 +25,10 @@ export function detectarStack(dir) {
 
   if (arquivos.includes('package.json')) {
     const pkg = ler(dir, 'package.json')
-    const achados = tem(pkg, ['next', 'react', 'vue', 'nuxt', 'svelte', '@angular/core', 'express', 'fastify', '@nestjs/core', 'vite', 'typescript', 'prisma', 'tailwindcss'])
+    const nomes = ['next', 'react', 'vue', 'nuxt', 'svelte', '@angular/core', 'express', 'fastify', '@nestjs/core', 'vite', 'typescript', 'prisma', 'tailwindcss']
+    // Com JSON válido, só contam as chaves de dependências (um script que cita "react" não é dependência); a busca por texto fica de reserva.
+    const deps = dependenciasDe(pkg)
+    const achados = deps ? nomes.filter(n => deps.includes(n)) : tem(pkg, nomes)
     partes.push(['Node.js', ...achados.map(n => ({ '@angular/core': 'Angular', '@nestjs/core': 'NestJS', next: 'Next.js', nuxt: 'Nuxt', vue: 'Vue', react: 'React', svelte: 'Svelte', express: 'Express', fastify: 'Fastify', vite: 'Vite', typescript: 'TypeScript', prisma: 'Prisma', tailwindcss: 'Tailwind' }[n] || n))].join(', '))
     etiqueta = 'node'
   }

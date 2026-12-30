@@ -101,7 +101,15 @@ function cancelar() {
   process.exit(130)
 }
 
+// Em terminal estreito, uma linha que quebra desalinha o redesenho: corta (sem cores) para caber.
+const caber = t => {
+  const largura = process.stdout.columns
+  if (!largura || sem(t).length < largura) return t
+  return sem(t).slice(0, Math.max(10, largura - 2)) + '…'
+}
+
 // Lista navegável: setas ou j/k, Enter confirma; com `multi`, Espaço marca.
+// Alternativa sem setas: o número da opção (1 a 9) escolhe, e no modo múltiplo marca ou desmarca.
 function lista(pergunta, opcoes, { multi = false, marcadas = [] } = {}) {
   return new Promise(resolve => {
     const out = process.stdout
@@ -122,11 +130,12 @@ function lista(pergunta, opcoes, { multi = false, marcadas = [] } = {}) {
         const caixa = multi ? (sel.has(n) ? verde('[x] ') : '[ ] ') : ''
         const marca = ativo ? ouroVivo('  ❯ ') : '    '
         const nome = ativo ? forte(o.rotulo) : o.rotulo
-        l.push(`${marca}${caixa}${nome}${o.dica ? dim('  ' + o.dica) : ''}`)
+        const num = opcoes.length <= 9 ? dim(`${n + 1} `) : ''
+        l.push(`${marca}${num}${caixa}${nome}${o.dica ? dim('  ' + o.dica) : ''}`)
       })
       l.push(aviso ? ouro('    ' + aviso) : '')
       linhas = l.length
-      out.write(l.map(t => '\x1b[2K' + t).join('\n') + '\n')
+      out.write(l.map(t => '\x1b[2K' + caber(t)).join('\n') + '\n')
     }
     desenhar()
 
@@ -146,6 +155,11 @@ function lista(pergunta, opcoes, { multi = false, marcadas = [] } = {}) {
       else if (k.name === 'down' || k.name === 'j') i = (i + 1) % opcoes.length
       else if (multi && k.name === 'space') sel.has(i) ? sel.delete(i) : sel.add(i)
       else if (multi && k.name === 'a') opcoes.forEach((_, n) => sel.add(n))
+      else if (/^[1-9]$/.test(_ ?? '') && Number(_) <= opcoes.length && opcoes.length <= 9) {
+        i = Number(_) - 1
+        if (multi) sel.has(i) ? sel.delete(i) : sel.add(i)
+        else return fim(i)
+      }
       else if (k.name === 'return') {
         if (multi) {
           if (!sel.size) aviso = T.marqueUma

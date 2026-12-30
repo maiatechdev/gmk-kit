@@ -1,16 +1,20 @@
 #!/usr/bin/env node
 // Instala o GMK Kit no projeto. Sem argumentos, num terminal, abre um assistente com caixas de seleção.
 // Uso: npx github:maiatechdev/gmk-kit [pasta-do-projeto] [opções]   |   ... agora [pasta] [opções da Ágora]
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { escolher, marcar, perguntar, interativo, forte, dim, verde, agua, banner, etapa, quadro, definirIdioma } from './assistente.mjs'
 import { detectarStack } from './stack.mjs'
 import { criarT, IDIOMAS } from './textos.mjs'
+import { INICIO, FIM, localizar, substituir } from './bloco.mjs'
+import { fichasGeradas, lerManifesto, sha } from './fichas.mjs'
 
-const INICIO = '<!-- GMK:INÍCIO -->'
-const FIM = '<!-- GMK:FIM -->'
+// Opções que o instalador conhece; qualquer outra é erro, para um erro de digitação não virar instalação errada.
+const BOOLEANAS = ['sim', 'ajuda', 'help', 'regras', 'agora', 'forcar']
+const COM_VALOR = ['ferramentas', 'idioma', 'tipo', 'stack', 'modo', 'plugin']
+const PLUGINS = ['projeto', 'usuario', 'manual']
 const origem = join(dirname(fileURLToPath(import.meta.url)), '..', 'plugins', 'gmk')
 
 const FERRAMENTAS = [
@@ -39,38 +43,72 @@ Opções (modo sem perguntas):
   --regras            Claude Code: copia as regras por tipo de arquivo para .claude/rules/
   --sim               não pergunta nada, usa o que as opções definem
   --agora             Claude Code: abre a Ágora e o navegador logo depois de instalar
+  --forcar            troca também as fichas gmk-* que você editou (guarda a sua em SKILL.md.bak)
 
 Outros:  npx github:maiatechdev/gmk-kit agora [pasta]         abre a Ágora, o escritório 3D
          npx github:maiatechdev/gmk-kit desinstalar [pasta]   mostra o que removeria; com --sim remove (--tudo apaga também as lições)`
 
 const args = process.argv.slice(2)
+
+function falha(mensagem) {
+  console.error(mensagem)
+  process.exit(1)
+}
+
+// Erro de gravação vira mensagem curta; a pilha só aparece com GMK_DEPURAR=1.
+function tratarErro(e) {
+  const onde = e?.path ? ` (${e.path})` : ''
+  if (['EACCES', 'EPERM', 'EROFS'].includes(e?.code)) falha(`Sem permissão para gravar${onde}. Confira as permissões da pasta e rode de novo.`)
+  if (e?.code === 'ENOSPC') falha('Sem espaço em disco para gravar os arquivos.')
+  falha('Erro inesperado: ' + (e?.message ?? e) + (process.env.GMK_DEPURAR === '1' ? '\n' + e?.stack : ''))
+}
+
+// Rejeita opção desconhecida, valor faltando e pasta demais; devolve a pasta (ou undefined).
+function validarArgs(lista, { booleanas, comValor }) {
+  const posicional = []
+  for (const a of lista) {
+    if (!a.startsWith('-')) { posicional.push(a); continue }
+    if (a === '-h') continue
+    const [nome, ...resto] = a.replace(/^--/, '').split('=')
+    const valor = resto.join('=')
+    if (a.startsWith('--') && comValor.includes(nome)) {
+      if (!valor.trim()) falha(`A opção --${nome} precisa de um valor, no formato --${nome}=valor.`)
+    } else if (a.startsWith('--') && booleanas.includes(nome)) {
+      if (resto.length) falha(`A opção --${nome} não recebe valor.`)
+    } else falha(`Opção desconhecida: ${a}. Rode com --ajuda para ver as opções.`)
+  }
+  if (posicional.length > 1) falha(`Só uma pasta por vez; recebi: ${posicional.join(', ')}.`)
+  return posicional[0]
+}
+
+function pastaValida(caminho) {
+  if (!existsSync(caminho)) falha('Pasta não encontrada / Folder not found: ' + caminho)
+  if (!statSync(caminho).isDirectory()) falha('O destino existe, mas não é uma pasta: ' + caminho)
+}
+
 if (args[0] === 'agora') {
   const { agora } = await import('../plugins/gmk/agora/servidor.mjs')
   agora(args.slice(1))
 } else if (args[0] === 'desinstalar') {
-  const { desinstalar } = await import('./desinstalar.mjs')
   const resto = args.slice(1)
-  const destino = resolve(resto.find(a => !a.startsWith('-')) || '.')
-  if (!existsSync(destino)) {
-    console.error('Pasta não encontrada / Folder not found: ' + destino)
-    process.exit(1)
-  }
-  await desinstalar({ destino, origem, sim: resto.includes('--sim'), tudo: resto.includes('--tudo'), idioma: resto.find(a => a.startsWith('--idioma='))?.slice(9) })
-} else await principal()
+  const pasta = validarArgs(resto, { booleanas: ['sim', 'tudo'], comValor: ['idioma'] })
+  const destino = resolve(pasta || '.')
+  pastaValida(destino)
+  const { desinstalar } = await import('./desinstalar.mjs')
+  await desinstalar({ destino, origem, sim: resto.includes('--sim'), tudo: resto.includes('--tudo'), idioma: resto.find(a => a.startsWith('--idioma='))?.slice(9) }).catch(tratarErro)
+} else await principal().catch(tratarErro)
 
 async function principal() {
   const flag = nome => args.find(a => a.startsWith(`--${nome}=`))?.slice(nome.length + 3)
   if (args.includes('--ajuda') || args.includes('--help') || args.includes('-h')) return console.log(AJUDA)
-  const posicional = args.filter(a => !a.startsWith('-'))
-  const destino = resolve(posicional[0] || '.')
-  if (!existsSync(destino)) {
-    console.error('Pasta não encontrada / Folder not found: ' + destino)
-    process.exit(1)
-  }
+  const pasta = validarArgs(args, { booleanas: BOOLEANAS, comValor: COM_VALOR })
+  const destino = resolve(pasta || '.')
+  pastaValida(destino)
   const ferramentasFlag = flag('ferramentas')
-  const semPerguntas = args.includes('--sim') || Boolean(ferramentasFlag) || !interativo()
-  const opcoes = semPerguntas ? opcoesPorFlags(destino, ferramentasFlag, flag) : await assistente(destino, posicional[0])
-  executar(opcoes)
+  const semPerguntas = args.includes('--sim') || ferramentasFlag !== undefined || !interativo()
+  const opcoes = semPerguntas ? opcoesPorFlags(destino, ferramentasFlag, flag) : await assistente(destino, pasta)
+  conferirContextos(opcoes)
+  executar({ ...opcoes, forcar: args.includes('--forcar'), avisarPlugin: semPerguntas })
   // A Ágora só observa o Claude Code: oferece abrir de uma vez, para o fluxo ser um comando só.
   if (opcoes.ferramentas.includes('claude') && (args.includes('--agora') || (!semPerguntas && interativo()))) {
     const t = criarT(opcoes.idioma || 'pt')
@@ -83,8 +121,20 @@ async function principal() {
   }
 }
 
+// Antes de gravar qualquer coisa: um marcador do GMK sem par num arquivo de contexto para a instalação, com instrução.
+function conferirContextos({ destino, ferramentas }) {
+  const arquivos = [...new Set(ferramentas.map(id => FERRAMENTAS.find(f => f.valor === id).contexto))]
+  for (const arq of arquivos) {
+    const caminho = join(destino, arq)
+    if (existsSync(caminho) && localizar(readFileSync(caminho, 'utf8')).orfaos) {
+      falha(`${arq} tem um marcador do GMK sem par (${INICIO} ou ${FIM} sozinho). Nada foi instalado. Remova o marcador solto, ou o trecho entre eles, e rode de novo.`)
+    }
+  }
+}
+
 function opcoesPorFlags(destino, ferramentasFlag, flag) {
-  const ids = ferramentasFlag ? ferramentasFlag.split(',').map(s => s.trim()).filter(Boolean) : FERRAMENTAS.filter(f => f.valor !== 'claude').map(f => f.valor)
+  const ids = ferramentasFlag !== undefined ? ferramentasFlag.split(',').map(s => s.trim()).filter(Boolean) : FERRAMENTAS.filter(f => f.valor !== 'claude').map(f => f.valor)
+  if (!ids.length) falha(`A lista de ferramentas está vazia. Use: ${FERRAMENTAS.map(f => f.valor).join(', ')}`)
   const invalidas = ids.filter(id => !FERRAMENTAS.some(f => f.valor === id))
   if (invalidas.length) {
     console.error(`Ferramenta desconhecida: ${invalidas.join(', ')}. Use: ${FERRAMENTAS.map(f => f.valor).join(', ')}`)
@@ -100,6 +150,11 @@ function opcoesPorFlags(destino, ferramentasFlag, flag) {
     console.error('Tipo inválido. Use: novo, existente')
     process.exit(1)
   }
+  const plugin = flag('plugin') || null
+  if (plugin && !PLUGINS.includes(plugin)) {
+    console.error(`Valor inválido em --plugin. Use: ${PLUGINS.join(', ')}`)
+    process.exit(1)
+  }
   const modo = flag('modo') || null
   if (modo && !MODOS.includes(modo)) {
     console.error(`Modo inválido. Use: ${MODOS.join(', ')}`)
@@ -108,7 +163,7 @@ function opcoesPorFlags(destino, ferramentasFlag, flag) {
   return {
     destino, ferramentas: ids, idioma, tipo, modo,
     stack: stackPorFlag(destino, flag('stack')),
-    plugin: flag('plugin') || (ids.includes('claude') ? 'manual' : null),
+    plugin: plugin || (ids.includes('claude') ? 'manual' : null),
     regras: args.includes('--regras') && ids.includes('claude')
   }
 }
@@ -178,6 +233,7 @@ async function assistente(destino, pastaInformada) {
   let regras = false
   if (ferramentas.includes('claude')) {
     etapa(n++, t.eClaude)
+    console.log('  ' + dim(t.avisoPlugin) + '\n')
     plugin = await escolher(t.perguntaPlugin, [
       { valor: 'projeto', rotulo: t.plugProjeto, dica: t.plugProjetoDica },
       { valor: 'usuario', rotulo: t.plugUsuario },
@@ -205,24 +261,29 @@ async function assistente(destino, pastaInformada) {
   return { destino, ferramentas, idioma, tipo, stack, modo, plugin, regras }
 }
 
-function executar({ destino, ferramentas, idioma, tipo, stack, modo, plugin, regras }) {
+function executar({ destino, ferramentas, idioma, tipo, stack, modo, plugin, regras, forcar, avisarPlugin }) {
   const t = criarT(idioma || 'pt')
   const feito = []
+  let mantidas = []
+  const avisos = []
   const outras = ferramentas.filter(f => f !== 'claude')
   if (outras.length) {
-    const n = instalarSkills(destino, t)
-    feito.push(t.itemAgentes(n), t.itemGrafo)
+    const r = instalarSkills(destino, t, { forcar })
+    feito.push(t.itemAgentes(r.total), t.itemGrafo)
+    mantidas = r.mantidas
   }
   if (idioma || tipo || stack || modo) {
     const arquivos = [...new Set(ferramentas.map(id => FERRAMENTAS.find(f => f.valor === id).contexto))]
     for (const arq of arquivos) {
-      gravarBloco(join(destino, arq), blocoContexto(t, { idioma, tipo, stack, modo }))
+      const { repetidos } = gravarBloco(join(destino, arq), blocoContexto(t, { idioma, tipo, stack, modo }))
       feito.push(t.itemConfig(arq))
+      if (repetidos) avisos.push(t.blocoRepetido(arq, repetidos + 1))
     }
   }
   let manual = false
   if (ferramentas.includes('claude')) {
     if (plugin === 'projeto' || plugin === 'usuario') {
+      if (avisarPlugin) console.log('\n  ' + dim(t.avisoPlugin))
       const ok = instalarPlugin(destino, plugin === 'projeto' ? 'project' : 'user', t)
       if (ok) feito.push(t.itemPlugin(plugin === 'projeto' ? t.escopoProjeto : t.escopoUsuario))
       else manual = true
@@ -235,6 +296,8 @@ function executar({ destino, ferramentas, idioma, tipo, stack, modo, plugin, reg
 
   console.log()
   quadro(verde(t.pronto), [t.em(destino), '', ...feito.map(l => '• ' + l)])
+  if (mantidas.length) console.log(`\n  ${t.fichasMantidas(mantidas.join(', '))}\n  ${dim(t.fichasForcar)}`)
+  for (const a of avisos) console.log('  ' + a)
   if (manual) console.log(`\n  ${t.rodeClaude}\n    claude plugin marketplace add maiatechdev/gmk-kit\n    claude plugin install gmk@gmk-kit`)
   console.log(`\n  ${forte(t.comoChamar)}\n${ferramentas.map(id => {
     const f = FERRAMENTAS.find(x => x.valor === id)
@@ -245,14 +308,29 @@ function executar({ destino, ferramentas, idioma, tipo, stack, modo, plugin, reg
   console.log('  ' + dim(t.agora))
 }
 
-function instalarSkills(destino, t) {
+// Grava as fichas gmk-<papel>. Ficha que você editou fica como está (ou, com --forcar, é trocada e a sua vai para SKILL.md.bak).
+// O manifesto guarda o hash do que o kit gravou, para reconhecer uma ficha antiga do kit e atualizá-la sem aviso.
+function instalarSkills(destino, t, { forcar = false } = {}) {
   const skills = join(destino, '.agents', 'skills')
-  const agentes = readdirSync(join(origem, 'agents')).filter(f => f.endsWith('.md'))
-  for (const arquivo of agentes) {
-    const papel = arquivo.slice(0, -3)
-    mkdirSync(join(skills, 'gmk-' + papel), { recursive: true })
-    writeFileSync(join(skills, 'gmk-' + papel, 'SKILL.md'), adaptar(readFileSync(join(origem, 'agents', arquivo), 'utf8'), papel))
+  const fichas = fichasGeradas(origem)
+  const manifesto = lerManifesto(destino)
+  const registro = { ...manifesto, fichas: { ...manifesto.fichas } }
+  const mantidas = []
+  for (const [papel, texto] of Object.entries(fichas)) {
+    const nome = 'gmk-' + papel
+    const arquivo = join(skills, nome, 'SKILL.md')
+    const atual = existsSync(arquivo) ? readFileSync(arquivo, 'utf8') : null
+    const intacta = atual === null || atual.replace(/\r\n/g, '\n') === texto || sha(atual) === manifesto.fichas?.[nome]
+    if (!intacta) {
+      if (!forcar) { mantidas.push(nome); continue }
+      writeFileSync(arquivo + '.bak', atual)
+    }
+    mkdirSync(join(skills, nome), { recursive: true })
+    writeFileSync(arquivo, texto)
+    registro.fichas[nome] = sha(texto)
   }
+  mkdirSync(join(destino, '.gmk'), { recursive: true })
+  writeFileSync(join(destino, '.gmk', 'manifesto.json'), JSON.stringify(registro, null, 2) + '\n')
 
   // Skills extras: não sobrescreve uma que o projeto já tenha.
   for (const nome of readdirSync(join(origem, 'skills'))) {
@@ -264,7 +342,7 @@ function instalarSkills(destino, t) {
   cpSync(join(origem, 'scripts', 'grafo.mjs'), join(destino, '.gmk', 'scripts', 'grafo.mjs'), { recursive: true })
   cpSync(join(origem, 'scripts', 'interface.html'), join(destino, '.gmk', 'scripts', 'interface.html'))
   cpSync(join(origem, 'knowledge'), join(destino, '.gmk', 'knowledge'), { recursive: true, force: false })
-  return agentes.length
+  return { total: Object.keys(fichas).length, mantidas }
 }
 
 // Regras por tipo de arquivo do Claude Code: copia só o que ainda não existe.
@@ -301,27 +379,11 @@ function blocoContexto(t, { idioma, tipo, stack, modo }) {
   return `${INICIO}\n## GMK Kit\n\n${linhas.join('\n')}\n${FIM}`
 }
 
-// Escreve o bloco entre marcadores: troca o anterior se existir, senão acrescenta ao fim.
+// Escreve o bloco entre marcadores: troca o primeiro, tira os repetidos e, sem bloco, acrescenta ao fim.
+// Mexe só no bloco: o fim de linha e o resto do arquivo ficam como estavam.
 function gravarBloco(arquivo, bloco) {
-  const atual = existsSync(arquivo) ? readFileSync(arquivo, 'utf8').replace(/\r\n/g, '\n') : ''
-  const a = atual.indexOf(INICIO)
-  const b = atual.indexOf(FIM)
-  const novo = a !== -1 && b > a
-    ? atual.slice(0, a) + bloco + atual.slice(b + FIM.length)
-    : (atual ? atual.replace(/\n*$/, '\n\n') : '') + bloco + '\n'
-  writeFileSync(arquivo, novo)
-}
-
-function adaptar(texto, papel) {
-  const [, cab, corpo] = texto.replace(/\r\n/g, '\n').match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/)
-  let descricao = cab.match(/^description:\s*(.*)$/m)[1]
-  if (descricao.startsWith('"')) descricao = JSON.parse(descricao)
-  let novo = corpo
-    .replaceAll('"${CLAUDE_PLUGIN_ROOT}/scripts/grafo.mjs"', '.gmk/scripts/grafo.mjs')
-    .replaceAll('o CLAUDE.md do projeto', 'o AGENTS.md do projeto (ou CLAUDE.md, GEMINI.md)')
-    .replace(/^\*\*Perguntas:\*\*.*$/m, '**Perguntas:** para decisão ou autorização, pare, apresente a pergunta com opções numeradas e espere a resposta.')
-    .trim()
-  novo += '\n\nOs outros papéis são as skills `gmk-<papel>` (ex.: `gmk-po`).'
-  if (papel === 'sm') novo += ' Depois de criar ou corrigir uma story, peça a validação com `gmk-po` em uma conversa nova, para quem valida não herdar o raciocínio de quem escreveu.'
-  return `---\nname: gmk-${papel}\ndescription: ${JSON.stringify(descricao)}\n---\n\n${novo}\n`
+  const atual = existsSync(arquivo) ? readFileSync(arquivo, 'utf8') : ''
+  const repetidos = Math.max(0, localizar(atual).blocos.length - 1)
+  writeFileSync(arquivo, substituir(atual, bloco))
+  return { repetidos }
 }

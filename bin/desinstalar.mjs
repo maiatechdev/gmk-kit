@@ -4,9 +4,8 @@ import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { escolher, interativo, quadro, forte, dim, definirIdioma } from './assistente.mjs'
 import { criarD } from './textos.mjs'
-
-const INICIO = '<!-- GMK:INÍCIO -->'
-const FIM = '<!-- GMK:FIM -->'
+import { INICIO, localizar, remover } from './bloco.mjs'
+import { fichasGeradas, lerManifesto, sha } from './fichas.mjs'
 const CONTEXTOS = ['CLAUDE.md', 'AGENTS.md', 'GEMINI.md']
 
 const ler = f => { try { return readFileSync(f, 'utf8') } catch { return null } }
@@ -38,9 +37,22 @@ export async function desinstalar({ destino, origem, sim, tudo, idioma }) {
   const itens = []
   const mantidos = []
 
-  // Agentes e skills de .agents/skills: os gmk-* sempre; as extras só se estiverem iguais às do kit.
+  // Agentes e skills de .agents/skills. Só sai a ficha gmk-* idêntica à que o kit gera (ou à que ele gravou antes);
+  // ficha editada ou skill sua com o prefixo gmk- fica, e é citada uma a uma. As extras só saem se iguais às do kit.
   const skills = join(destino, '.agents', 'skills')
-  const dosAgentes = existsSync(skills) ? readdirSync(skills).filter(n => n.startsWith('gmk-') && existsSync(join(skills, n, 'SKILL.md'))) : []
+  const fichas = fichasGeradas(origem)
+  const manifesto = lerManifesto(destino)
+  const dosAgentes = []
+  for (const n of existsSync(skills) ? readdirSync(skills).filter(n => n.startsWith('gmk-')) : []) {
+    const pasta = join(skills, n)
+    const conteudo = ler(join(pasta, 'SKILL.md'))
+    if (conteudo === null) continue
+    const papel = n.slice(4)
+    const soFicha = readdirSync(pasta).length === 1
+    const doKit = fichas[papel] && (conteudo.replace(/\r\n/g, '\n') === fichas[papel] || sha(conteudo) === manifesto.fichas?.[n])
+    if (doKit && soFicha) dosAgentes.push(n)
+    else mantidos.push(fichas[papel] ? d.manterAlterada(`.agents/skills/${n}`) : d.manterSua(`.agents/skills/${n}`))
+  }
   const extras = []
   for (const nome of existsSync(join(origem, 'skills')) ? readdirSync(join(origem, 'skills')) : []) {
     if (!existsSync(join(skills, nome))) continue
@@ -56,20 +68,26 @@ export async function desinstalar({ destino, origem, sim, tudo, idioma }) {
   if (tudo && existsSync(gmk)) itens.push({ texto: d.tudo, fazer: () => rmSync(gmk, { recursive: true, force: true }) })
   else {
     if (existsSync(join(gmk, 'scripts'))) itens.push({ texto: d.scripts, fazer: () => rmSync(join(gmk, 'scripts'), { recursive: true, force: true }) })
+    const registros = ['uso.jsonl', 'manifesto.json'].filter(f => existsSync(join(gmk, f)))
+    if (registros.length) itens.push({ texto: d.registros(registros.map(f => '.gmk/' + f).join(', ')), fazer: () => registros.forEach(f => rmSync(join(gmk, f), { force: true })) })
     if (existsSync(join(gmk, 'knowledge'))) mantidos.push(d.manterConhecimento)
+    if (existsSync(join(gmk, 'agora'))) mantidos.push(d.manterAgora)
   }
 
-  // Bloco de contexto: tira só o que está entre os marcadores.
+  // Bloco de contexto: tira só o que está entre os marcadores, no texto original (fim de linha e o resto do arquivo ficam).
   for (const arq of CONTEXTOS) {
     const caminho = join(destino, arq)
     const t = ler(caminho)
-    if (!t || !t.includes(INICIO) || t.indexOf(FIM) < t.indexOf(INICIO)) continue
+    if (!t) continue
+    const { blocos, orfaos } = localizar(t)
+    if (orfaos) mantidos.push(d.manterOrfao(arq))
+    if (!blocos.length) continue
     itens.push({
       texto: d.bloco(arq),
       fazer: () => {
-        const novo = (t.slice(0, t.indexOf(INICIO)).replace(/\n+$/, '\n\n') + t.slice(t.indexOf(FIM) + FIM.length).replace(/^\n+/, '')).replace(/\n{3,}/g, '\n\n')
-        if (!novo.trim()) rmSync(caminho, { force: true })
-        else writeFileSync(caminho, novo.replace(/\n+$/, '\n'))
+        const novo = remover(t)
+        if (!novo) rmSync(caminho, { force: true })
+        else writeFileSync(caminho, novo)
       }
     })
   }
@@ -112,6 +130,7 @@ export async function desinstalar({ destino, origem, sim, tudo, idioma }) {
   console.log()
   if (!itens.length) {
     console.log('  ' + d.nada)
+    if (mantidos.length) quadro(d.titulo, [forte(d.mantido), ...mantidos.map(m => '  • ' + dim(m))])
     return
   }
   quadro(d.titulo, [forte(d.vaiRemover), ...itens.map(i => '  • ' + i.texto), ...(mantidos.length ? ['', forte(d.mantido), ...mantidos.map(m => '  • ' + dim(m))] : [])])

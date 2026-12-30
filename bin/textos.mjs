@@ -9,8 +9,8 @@ export const IDIOMAS = [
 const T = {
   pt: {
     cancelado: 'Instalação cancelada. Nada foi alterado.',
-    dicaMulti: '(Espaço marca, Enter confirma)',
-    dicaUnica: '(setas e Enter)',
+    dicaMulti: '(Espaço ou número marca, Enter confirma)',
+    dicaUnica: '(setas e Enter, ou o número)',
     marqueUma: 'Marque pelo menos uma opção com Espaço.',
     nenhuma: 'nenhuma',
     pasta: 'Em qual pasta instalar?',
@@ -65,6 +65,10 @@ const T = {
     escopoProjeto: 'neste projeto', escopoUsuario: 'todos os projetos',
     itemRegras: 'regras copiadas para .claude/rules/',
     manterSkill: n => `Mantida a skill existente: ${n}`,
+    fichasMantidas: l => `Mantive as fichas que você editou: ${l}.`,
+    fichasForcar: 'Para trocá-las pelas do kit (a sua vai para SKILL.md.bak), rode de novo com --forcar.',
+    blocoRepetido: (a, n) => `${a} tinha ${n} blocos do GMK; mantive um só.`,
+    avisoPlugin: 'Atenção: o plugin instala também as skills de terceiros impeccable e taste-skill. A taste-skill tem mais de 100 MB; a impeccable tem hooks próprios e baixa um executável na primeira execução. Pode levar alguns minutos em internet lenta.',
     manterRegra: n => `Mantida a regra existente: ${n}`,
     semClaude: 'Não encontrei o Claude Code neste computador.',
     marketplaceAviso: 'O marketplace não foi adicionado agora (talvez já exista). Tentando instalar o plugin.',
@@ -89,16 +93,16 @@ const T = {
     bIndefinida: 'Stack: ainda não definida.',
     bDecidir: 'Antes da primeira story, o agente arquiteto propõe duas ou três opções com o motivo de cada uma, registra a escolhida em `docs/adr/` e espera a aprovação da pessoa. Nenhum outro agente escolhe tecnologia por conta própria. Depois da decisão, troque este trecho pela stack escolhida.',
     bModo: {
-      assistido: 'Modo de trabalho: assistido. Antes de cada etapa do ciclo (story, implementação, revisão), apresente o que vai fazer e espere a aprovação da pessoa.',
-      equilibrado: 'Modo de trabalho: equilibrado. Faça o rotineiro e pare para perguntar nas decisões de produto, arquitetura e escopo.',
-      autonomo: 'Modo de trabalho: autônomo. Siga o ciclo da story até o fim e pare só em decisões de produto, arquitetura ou escopo e antes de publicar.'
+      assistido: 'Modo de trabalho: assistido. Antes de cada etapa do ciclo (story, implementação, revisão), apresente o que vai fazer e espere a aprovação da pessoa. Nos agentes, este modo corresponde a `plano`.',
+      equilibrado: 'Modo de trabalho: equilibrado. Faça o rotineiro e pare para perguntar nas decisões de produto, arquitetura e escopo. Nos agentes, este modo corresponde a `interativo`.',
+      autonomo: 'Modo de trabalho: autônomo. Siga o ciclo da story até o fim e pare só em decisões de produto, arquitetura ou escopo e antes de publicar. Nos agentes, este modo corresponde a `autônomo`.'
     },
     bPublicar: 'A confirmação antes de publicar (push) vale em todos os modos.'
   },
   en: {
     cancelado: 'Installation cancelled. Nothing was changed.',
-    dicaMulti: '(Space selects, Enter confirms)',
-    dicaUnica: '(arrows and Enter)',
+    dicaMulti: '(Space or number selects, Enter confirms)',
+    dicaUnica: '(arrows and Enter, or the number)',
     marqueUma: 'Select at least one option with Space.',
     nenhuma: 'none',
     pasta: 'Which folder should it install to?',
@@ -153,6 +157,10 @@ const T = {
     escopoProjeto: 'this project', escopoUsuario: 'all projects',
     itemRegras: 'rules copied to .claude/rules/',
     manterSkill: n => `Kept the existing skill: ${n}`,
+    fichasMantidas: l => `I kept the files you edited: ${l}.`,
+    fichasForcar: 'To replace them with the kit versions (yours goes to SKILL.md.bak), run again with --forcar.',
+    blocoRepetido: (a, n) => `${a} had ${n} GMK blocks; I kept only one.`,
+    avisoPlugin: 'Note: the plugin also installs the third-party skills impeccable and taste-skill. taste-skill is over 100 MB; impeccable has its own hooks and downloads an executable on first run. It may take a few minutes on a slow connection.',
     manterRegra: n => `Kept the existing rule: ${n}`,
     semClaude: 'Claude Code was not found on this computer.',
     marketplaceAviso: 'The marketplace was not added now (it may already exist). Trying to install the plugin.',
@@ -176,16 +184,16 @@ const T = {
     bIndefinida: 'Stack: not defined yet.',
     bDecidir: 'Before the first story, the architect agent proposes two or three options with the reasoning for each, records the chosen one in `docs/adr/` and waits for the person\'s approval. No other agent picks technology on its own. After the decision, replace this passage with the chosen stack.',
     bModo: {
-      assistido: 'Working mode: assisted. Before each step of the cycle (story, implementation, review), present what you will do and wait for the person\'s approval.',
-      equilibrado: 'Working mode: balanced. Handle routine work and stop to ask on product, architecture and scope decisions.',
-      autonomo: 'Working mode: autonomous. Run the story cycle to the end and stop only on product, architecture or scope decisions and before publishing.'
+      assistido: 'Working mode: assisted. Before each step of the cycle (story, implementation, review), present what you will do and wait for the person\'s approval. For the agents this mode is `plano`.',
+      equilibrado: 'Working mode: balanced. Handle routine work and stop to ask on product, architecture and scope decisions. For the agents this mode is `interativo`.',
+      autonomo: 'Working mode: autonomous. Run the story cycle to the end and stop only on product, architecture or scope decisions and before publishing. For the agents this mode is `autônomo`.'
     },
     bPublicar: 'Confirmation before publishing (push) applies in every mode.'
   },
   es: {
     cancelado: 'Instalación cancelada. No se cambió nada.',
-    dicaMulti: '(Espacio marca, Enter confirma)',
-    dicaUnica: '(flechas y Enter)',
+    dicaMulti: '(Espacio o número marca, Enter confirma)',
+    dicaUnica: '(flechas y Enter, o el número)',
     marqueUma: 'Marque al menos una opción con Espacio.',
     nenhuma: 'ninguna',
     pasta: '¿En qué carpeta instalar?',
@@ -240,6 +248,10 @@ const T = {
     escopoProjeto: 'este proyecto', escopoUsuario: 'todos los proyectos',
     itemRegras: 'reglas copiadas a .claude/rules/',
     manterSkill: n => `Se mantuvo la skill existente: ${n}`,
+    fichasMantidas: l => `Mantuve las fichas que usted editó: ${l}.`,
+    fichasForcar: 'Para cambiarlas por las del kit (la suya va a SKILL.md.bak), ejecute de nuevo con --forcar.',
+    blocoRepetido: (a, n) => `${a} tenía ${n} bloques de GMK; dejé uno solo.`,
+    avisoPlugin: 'Atención: el plugin instala también las skills de terceros impeccable y taste-skill. taste-skill pesa más de 100 MB; impeccable tiene hooks propios y descarga un ejecutable la primera vez. Puede tardar unos minutos con internet lenta.',
     manterRegra: n => `Se mantuvo la regla existente: ${n}`,
     semClaude: 'No encontré Claude Code en este equipo.',
     marketplaceAviso: 'El marketplace no se agregó ahora (quizá ya exista). Intentando instalar el plugin.',
@@ -263,9 +275,9 @@ const T = {
     bIndefinida: 'Stack: aún no definido.',
     bDecidir: 'Antes de la primera story, el agente arquitecto propone dos o tres opciones con el motivo de cada una, registra la elegida en `docs/adr/` y espera la aprobación de la persona. Ningún otro agente elige tecnología por su cuenta. Después de la decisión, reemplace este fragmento por el stack elegido.',
     bModo: {
-      assistido: 'Modo de trabajo: asistido. Antes de cada etapa del ciclo (story, implementación, revisión), presente lo que va a hacer y espere la aprobación de la persona.',
-      equilibrado: 'Modo de trabajo: equilibrado. Haga lo rutinario y pare para preguntar en las decisiones de producto, arquitectura y alcance.',
-      autonomo: 'Modo de trabajo: autónomo. Siga el ciclo de la story hasta el final y pare solo en decisiones de producto, arquitectura o alcance y antes de publicar.'
+      assistido: 'Modo de trabajo: asistido. Antes de cada etapa del ciclo (story, implementación, revisión), presente lo que va a hacer y espere la aprobación de la persona. Para los agentes, este modo corresponde a `plano`.',
+      equilibrado: 'Modo de trabajo: equilibrado. Haga lo rutinario y pare para preguntar en las decisiones de producto, arquitectura y alcance. Para los agentes, este modo corresponde a `interativo`.',
+      autonomo: 'Modo de trabajo: autónomo. Siga el ciclo de la story hasta el final y pare solo en decisiones de producto, arquitectura o alcance y antes de publicar. Para los agentes, este modo corresponde a `autônomo`.'
     },
     bPublicar: 'La confirmación antes de publicar (push) vale en todos los modos.'
   }
@@ -288,6 +300,10 @@ const D = {
     plugin: 'o plugin gmk do Claude Code (neste projeto)',
     manterConhecimento: '.gmk/knowledge (suas lições e aprovações; use --tudo para apagar)',
     manterAlterada: n => `${n} (foi alterado por você)`,
+    manterSua: n => `${n} (é sua, não é do kit)`,
+    manterOrfao: a => `${a} (tem um marcador do GMK sem par; remova o trecho à mão)`,
+    manterAgora: '.gmk/agora (suas conversas e os registros da Ágora; apague a pasta se quiser)',
+    registros: l => `os registros do kit (${l})`,
     simulacao: 'Nada foi removido. Rode de novo com --sim para aplicar.',
     confirmar: 'Remover?',
     sim: 'Sim', cancelar: 'Cancelar',
@@ -311,6 +327,10 @@ const D = {
     plugin: 'the gmk plugin in Claude Code (in this project)',
     manterConhecimento: '.gmk/knowledge (your lessons and approvals; use --tudo to delete)',
     manterAlterada: n => `${n} (you changed it)`,
+    manterSua: n => `${n} (it is yours, not from the kit)`,
+    manterOrfao: a => `${a} (has a GMK marker without a pair; remove that part by hand)`,
+    manterAgora: '.gmk/agora (your conversations and the Ágora records; delete the folder if you want)',
+    registros: l => `the kit records (${l})`,
     simulacao: 'Nothing was removed. Run again with --sim to apply.',
     confirmar: 'Remove?',
     sim: 'Yes', cancelar: 'Cancel',
@@ -334,6 +354,10 @@ const D = {
     plugin: 'el plugin gmk de Claude Code (en este proyecto)',
     manterConhecimento: '.gmk/knowledge (sus lecciones y aprobaciones; use --tudo para borrar)',
     manterAlterada: n => `${n} (usted lo modificó)`,
+    manterSua: n => `${n} (es suya, no es del kit)`,
+    manterOrfao: a => `${a} (tiene un marcador de GMK sin pareja; quite ese trecho a mano)`,
+    manterAgora: '.gmk/agora (sus conversaciones y los registros de Ágora; borre la carpeta si quiere)',
+    registros: l => `los registros del kit (${l})`,
     simulacao: 'No se eliminó nada. Ejecute de nuevo con --sim para aplicar.',
     confirmar: '¿Eliminar?',
     sim: 'Sí', cancelar: 'Cancelar',
